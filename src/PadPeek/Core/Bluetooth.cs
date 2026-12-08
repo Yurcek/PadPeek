@@ -28,12 +28,77 @@ public static class Bluetooth
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool CloseHandle(IntPtr h);
 
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct SYSTEMTIME { public ushort Y, M, Dow, D, H, Min, S, Ms; }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct BLUETOOTH_DEVICE_INFO
+    {
+        public int dwSize;
+        public ulong Address;
+        public uint ulClassofDevice;
+        public int fConnected;
+        public int fRemembered;
+        public int fAuthenticated;
+        public SYSTEMTIME stLastSeen;
+        public SYSTEMTIME stLastUsed;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 248)]
+        public string szName;
+    }
+
+    [DllImport("bthprops.cpl", SetLastError = true)]
+    private static extern int BluetoothGetDeviceInfo(IntPtr hRadio, ref BLUETOOTH_DEVICE_INFO info);
+
+    private static bool TryParse(string mac, out ulong addr) =>
+        ulong.TryParse(mac.Replace(":", "").Replace("-", ""), NumberStyles.HexNumber,
+            CultureInfo.InvariantCulture, out addr);
+
+    /// <summary>
+    /// Whether the radio currently holds a link to <paramref name="mac"/>; null when it can't tell.
+    /// Windows keeps a paired pad's HID node around after it powers off, so this is the
+    /// reliable way to notice a Bluetooth disconnect.
+    /// </summary>
+    public static bool? IsConnected(string mac)
+    {
+        if (!TryParse(mac, out ulong addr)) return null;
+        try
+        {
+            var p = new BLUETOOTH_FIND_RADIO_PARAMS { dwSize = Marshal.SizeOf<BLUETOOTH_FIND_RADIO_PARAMS>() };
+            IntPtr find = BluetoothFindFirstRadio(ref p, out IntPtr radio);
+            if (find == IntPtr.Zero) return null;
+
+            bool? result = null;
+            try
+            {
+                do
+                {
+                    var info = new BLUETOOTH_DEVICE_INFO
+                    {
+                        dwSize = Marshal.SizeOf<BLUETOOTH_DEVICE_INFO>(),
+                        Address = addr,
+                        szName = "",
+                    };
+                    if (BluetoothGetDeviceInfo(radio, ref info) == 0)
+                        result = (result ?? false) | info.fConnected != 0;
+                    CloseHandle(radio);
+                } while (result != true && BluetoothFindNextRadio(find, out radio));
+            }
+            finally
+            {
+                BluetoothFindRadioClose(find);
+            }
+            return result;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     /// <param name="mac">12 hex digits, separators allowed.</param>
     public static bool Disconnect(string mac)
     {
-        string hex = mac.Replace(":", "").Replace("-", "");
-        if (!ulong.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out ulong addr))
-            return false;
+        if (!TryParse(mac, out ulong addr)) return false;
 
         var p = new BLUETOOTH_FIND_RADIO_PARAMS { dwSize = Marshal.SizeOf<BLUETOOTH_FIND_RADIO_PARAMS>() };
         IntPtr find = BluetoothFindFirstRadio(ref p, out IntPtr radio);

@@ -18,9 +18,11 @@ public partial class App : Application
 {
     private const string MutexName = "PadPeek.SingleInstance";
     private const string ShowEventName = "PadPeek.ShowWindow";
+    private const string QuitEventName = "PadPeek.Quit";
 
     private Mutex? _mutex;
     private EventWaitHandle? _showEvent;
+    private EventWaitHandle? _quitEvent;
     private AppSettings _settings = null!;
     private ProfileStore _profiles = null!;
     private ControllerManager? _manager;
@@ -46,6 +48,14 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        // "--exit": ask the running instance to save and quit (used by the installer).
+        if (e.Args.Any(a => a.Equals("--exit", StringComparison.OrdinalIgnoreCase)))
+        {
+            try { EventWaitHandle.OpenExisting(QuitEventName).Set(); } catch { /* not running */ }
+            Shutdown();
+            return;
+        }
+
         _mutex = new Mutex(true, MutexName, out bool first);
         if (!first)
         {
@@ -54,9 +64,15 @@ public partial class App : Application
             return;
         }
         _showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName);
+        _quitEvent = new EventWaitHandle(false, EventResetMode.AutoReset, QuitEventName);
         new Thread(() =>
         {
-            while (_showEvent.WaitOne()) Dispatcher.BeginInvoke(ShowMain);
+            var handles = new WaitHandle[] { _showEvent, _quitEvent };
+            while (true)
+            {
+                if (WaitHandle.WaitAny(handles) == 0) Dispatcher.BeginInvoke(ShowMain);
+                else { Dispatcher.BeginInvoke(ExitApp); return; }
+            }
         }) { IsBackground = true, Name = "Second instance listener" }.Start();
 
         base.OnStartup(e);

@@ -56,6 +56,16 @@ dotnet publish src/PadPeek -c Release -r win-x64 --self-contained -p:PublishSing
 
 Avvio ridotto nell'area di notifica: `PadPeek.exe --tray`.
 
+### Installer
+
+Serve [Inno Setup 6](https://jrsoftware.org/isinfo.php) (`winget install JRSoftware.InnoSetup`). Poi:
+
+```powershell
+.\installer\build.ps1
+```
+
+Crea `publish\installer\PadPeek-Setup-<versione>.exe`. L'installazione è per utente, senza permessi di amministratore, in `%LocalAppData%\Programs\PadPeek`. La casella "Avvia PadPeek all'avvio di Windows" è selezionata di default e si può cambiare in seguito dalle Impostazioni dell'app.
+
 ## Note
 
 - **Steam**: se Steam Input usa il tasto PS per aprire Big Picture, scegli "Doppia pressione" o "Tieni premuto" come gesto.

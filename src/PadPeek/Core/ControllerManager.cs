@@ -34,7 +34,8 @@ public sealed class ControllerManager : IDisposable
     {
         DeviceList.Local.Changed += (_, _) => Refresh();
         // Fallback: some BT stacks are slow to fire change notifications.
-        _pollTimer = new Timer(_ => Refresh(), null, 0, 4000);
+        // It also picks up a paired pad that powers back on, since its node never went away.
+        _pollTimer = new Timer(_ => Refresh(), null, 0, 2000);
     }
 
     public void Refresh()
@@ -73,12 +74,13 @@ public sealed class ControllerManager : IDisposable
                 {
                     c.Start();
                 }
-                catch
+                catch (Exception ex)
                 {
                     lock (_lock)
                     {
                         _controllers.Remove(dev.DevicePath);
-                        _failed[dev.DevicePath] = DateTime.UtcNow.AddSeconds(10);
+                        // A paired-but-off pad just needs a quick re-check; real open errors back off longer.
+                        _failed[dev.DevicePath] = DateTime.UtcNow.AddSeconds(ex is LinkDownException ? 2 : 10);
                     }
                     c.Lost -= OnLost;
                     c.Ready -= OnReady;
@@ -104,8 +106,8 @@ public sealed class ControllerManager : IDisposable
         lock (_lock)
         {
             had = _controllers.Remove(c.DevicePath);
-            // A stale BT node can open fine and then fail at once: back off before retrying.
-            _failed[c.DevicePath] = DateTime.UtcNow.AddSeconds(5);
+            // A stale BT node can open fine and then fail at once: back off briefly before retrying.
+            _failed[c.DevicePath] = DateTime.UtcNow.AddSeconds(2);
         }
         if (had) Remove(c);
     }

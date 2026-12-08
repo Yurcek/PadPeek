@@ -73,10 +73,18 @@ public sealed class Controller : IDisposable
         if (!_device.TryOpen(out var stream))
             throw new IOException("Impossibile aprire il dispositivo HID.");
         _stream = stream;
-        _stream.ReadTimeout = Timeout.Infinite;
+        // A powered-off BT pad leaves its HID node in place and reads just block, so read
+        // with a timeout and check the link whenever the pad goes quiet.
+        _stream.ReadTimeout = 1000;
         _stream.WriteTimeout = 1000;
 
         Mac = ReadMac();
+        if (LinkIsDown())
+        {
+            try { _stream.Dispose(); } catch { /* ignore */ }
+            _stream = null;
+            throw new LinkDownException();
+        }
         ReadFirmware();
 
         if (Connection == ConnectionType.Bluetooth && _requestExtended)
@@ -107,6 +115,7 @@ public sealed class Controller : IDisposable
         var sw = Stopwatch.StartNew();
         int reportsThisWindow = 0;
         Buttons prev = Buttons.None;
+        var silence = Stopwatch.StartNew();
 
         while (!_disposed)
         {
@@ -117,13 +126,20 @@ public sealed class Controller : IDisposable
             }
             catch (TimeoutException)
             {
-                continue;
+                n = 0;
             }
             catch (Exception)
             {
                 break; // unplugged / powered off / disposed
             }
-            if (n <= 0) continue;
+            if (n <= 0)
+            {
+                // No input for a while: on Bluetooth the pad may be gone without the node
+                // disappearing. (In simple BT mode pads only report on change, so ask the radio.)
+                if (silence.ElapsedMilliseconds >= 1500 && LinkIsDown(silence.ElapsedMilliseconds)) break;
+                continue;
+            }
+            silence.Restart();
 
             reportsThisWindow++;
             if (sw.ElapsedMilliseconds >= 1000)
@@ -159,6 +175,16 @@ public sealed class Controller : IDisposable
         }
 
         if (!_disposed) Lost?.Invoke(this);
+    }
+
+    /// <summary>True only when we're confident a Bluetooth pad is no longer linked.</summary>
+    private bool LinkIsDown(long silentMs = 0)
+    {
+        if (Connection != ConnectionType.Bluetooth) return false; // USB unplug makes Read throw
+        if (Mac is not null && Bluetooth.IsConnected(Mac) is bool up) return !up;
+        // No radio answer: in extended mode the pad streams hundreds of reports a second,
+        // so a long silence means it's gone.
+        return _requestExtended && silentMs >= 4000;
     }
 
     private void TrackActivity(ControllerState s)
@@ -399,4 +425,10 @@ public sealed class Controller : IDisposable
         _disposed = true;
         try { _stream?.Dispose(); } catch { /* already gone */ }
     }
+}
+
+/// <summary>The HID node exists but the Bluetooth pad behind it is not connected.</summary>
+public sealed class LinkDownException : IOException
+{
+    public LinkDownException() : base("Il controller Bluetooth non è collegato.") { }
 }
