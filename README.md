@@ -34,6 +34,11 @@ calibration. No drivers, no account, no telemetry.
 
 ## A closer look
 
+<p align="center">
+  <img src="docs/images/demo.gif" alt="Pressing PS shows the PadPeek card with the controller's battery" width="720" /><br/>
+  <sub>Press PS: the card slides in with the battery level, then gets out of the way.</sub>
+</p>
+
 <table>
   <tr>
     <td width="50%" valign="top">
@@ -140,6 +145,7 @@ No C# needed.
   permanent save.
 - **Updates**: the only connection PadPeek makes is a check of this repository's latest release on GitHub, at
   startup and every 6 hours. Nothing about you or your controllers is sent. Turn it off in **Settings → Updates**.
+  See [Privacy](#privacy).
 - **Your data** stays on your PC in `%AppData%\PadPeek` (`settings.json`, `profiles.json`).
 
 ## Build from source
@@ -184,9 +190,38 @@ tools/         check-translations.ps1
    and publish it.
 3. The [Release workflow](.github/workflows/release.yml) builds the three installers and attaches them as
    `PadPeek-Setup-X.Y.Z-x64.exe`, `-arm64.exe` and `-x86.exe` (about 5 minutes). Installed copies offer the update on their next check.
+4. Once code signing is set up, the workflow pauses twice for approval in SignPath: once for the app exes, once
+   for the installers.
 
 Drafts and pre-releases are ignored by the in-app check. To rebuild the installer of an existing release, run
 the workflow by hand from the Actions tab with its tag.
+
+## Privacy
+
+PadPeek has no account, no telemetry and no analytics. It connects to the internet only to look for updates:
+
+- **What**: one anonymous request to the GitHub API for this repository's latest release, at startup and every
+  6 hours. Like any web request it carries your IP address and a `PadPeek/<version>` user agent; nothing about
+  you, your PC or your controllers is sent. GitHub's [privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) applies.
+- **Downloads** happen only when you click **Update now**: the installer comes from this repository's releases
+  and is checked (size, SHA-256 published by GitHub) before it runs.
+- **Turn it off** in **Settings → Updates**. Links such as *Ko-fi* or *Contribute* open your browser only when
+  you click them.
+
+Settings and statistics stay on your PC in `%AppData%\PadPeek`.
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+- **Committers and reviewers:** [Yurcek](https://github.com/Yurcek)
+- **Approvers:** [Yurcek](https://github.com/Yurcek)
+
+Installers are built from this repository by the [Release workflow](.github/workflows/release.yml) on
+GitHub-hosted runners, and each release is signed only after manual approval. Signing is being set up:
+releases up to 1.0.0 are not signed yet.
+
+See [Privacy](#privacy) for what the app sends over the network.
 
 ## Support PadPeek
 

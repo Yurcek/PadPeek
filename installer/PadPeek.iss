@@ -15,6 +15,10 @@ AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
 AppPublisher={#AppName}
+; Product name and version in the file properties (SignPath checks them when signing).
+VersionInfoProductName={#AppName}
+VersionInfoVersion={#AppVersion}
+VersionInfoProductVersion={#AppVersion}
 ; Per utente, senza amministratore: coerente con la voce Run in HKCU usata dall'app.
 PrivilegesRequired=lowest
 DefaultDirName={localappdata}\Programs\{#AppName}
@@ -88,7 +92,7 @@ Name: "startup"; Description: "{cm:StartupTask}"; GroupDescription: "{cm:Options
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "..\publish\app\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\publish\app-{#AppArch}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"

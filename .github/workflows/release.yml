@@ -1,7 +1,11 @@
 # Builds the installers for a GitHub release and attaches them as PadPeek-Setup-X.Y.Z-<arch>.exe
-# (x64, arm64, x86).
-# Publishing a release tagged vX.Y.Z is all it takes: once the asset is up, installed copies
-# of PadPeek offer the update (see src/PadPeek/Services/UpdateService.cs).
+# (x64, arm64, x86). Publishing a release tagged vX.Y.Z is all it takes: once the assets are up,
+# installed copies of PadPeek offer the update (see src/PadPeek/Services/UpdateService.cs).
+#
+# Code signing (SignPath Foundation) turns on when the repository variable SIGNPATH_ORGANIZATION_ID
+# and the secret SIGNPATH_API_TOKEN exist. The app exes are signed first, then the installers built
+# around them are signed too; each request waits for manual approval in SignPath.
+# Artifact configurations to paste into SignPath: .signpath/artifact-configurations/.
 name: Release
 
 on:
@@ -15,6 +19,7 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 concurrency:
   group: release-${{ github.event.release.tag_name || inputs.tag }}
@@ -26,6 +31,7 @@ jobs:
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
       GH_TOKEN: ${{ github.token }}
+      SIGN: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
     steps:
       - name: Check the tag
         id: ver
@@ -48,9 +54,80 @@ jobs:
         shell: pwsh
         run: choco install innosetup -y --no-progress
 
+      - name: Build the app
+        shell: pwsh
+        run: ./installer/build.ps1 -Version ${{ steps.ver.outputs.version }} -Arch x64, arm64, x86 -Stage app
+
+      # ---- sign PadPeek.exe (one per architecture) before it goes into the installers
+      - name: Upload the unsigned app
+        if: env.SIGN == 'true'
+        id: app-unsigned
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-unsigned
+          path: publish/app-*/PadPeek.exe
+          if-no-files-found: error
+
+      - name: Sign the app
+        if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'PadPeek' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: app
+          github-artifact-id: ${{ steps.app-unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: publish/signed-app
+
+      - name: Use the signed app
+        if: env.SIGN == 'true'
+        shell: pwsh
+        run: |
+          foreach ($a in 'x64', 'arm64', 'x86') {
+            Copy-Item "publish/signed-app/app-$a/PadPeek.exe" "publish/app-$a/PadPeek.exe" -Force
+          }
+
       - name: Build the installers
         shell: pwsh
-        run: ./installer/build.ps1 -Version ${{ steps.ver.outputs.version }} -Arch x64, arm64, x86
+        run: ./installer/build.ps1 -Version ${{ steps.ver.outputs.version }} -Arch x64, arm64, x86 -Stage installer
+
+      # ---- sign the installers people download
+      - name: Upload the unsigned installers
+        if: env.SIGN == 'true'
+        id: setup-unsigned
+        uses: actions/upload-artifact@v4
+        with:
+          name: installers-unsigned
+          path: publish/installer/PadPeek-Setup-*.exe
+          if-no-files-found: error
+
+      - name: Sign the installers
+        if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'PadPeek' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: installers
+          github-artifact-id: ${{ steps.setup-unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: publish/signed-installer
+
+      - name: Use the signed installers
+        if: env.SIGN == 'true'
+        shell: pwsh
+        run: |
+          Copy-Item publish/signed-installer/PadPeek-Setup-*.exe publish/installer/ -Force
+          foreach ($f in Get-ChildItem publish/installer/PadPeek-Setup-*.exe) {
+            $s = Get-AuthenticodeSignature $f.FullName
+            if ($s.Status -ne 'Valid') { throw "$($f.Name): signature $($s.Status)" }
+            "$($f.Name): signed by $($s.SignerCertificate.Subject)"
+          }
 
       - name: Attach them to the release
         shell: pwsh

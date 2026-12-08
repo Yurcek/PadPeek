@@ -5,3 +5,6 @@ publish/
 .vs/
 .idea/
 *.swp
+
+# Materiale di lancio personale (post, video, immagini social)
+launch/

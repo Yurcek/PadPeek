@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SignPath artifact configuration "installers": the three Inno Setup installers, uploaded by
+     .github/workflows/release.yml as a zip of publish/installer/PadPeek-Setup-*.exe. -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <zip-file>
+    <pe-file-set product-name="PadPeek">
+      <include path="PadPeek-Setup-*-x64.exe" />
+      <include path="PadPeek-Setup-*-arm64.exe" />
+      <include path="PadPeek-Setup-*-x86.exe" />
+      <for-each>
+        <authenticode-sign />
+      </for-each>
+    </pe-file-set>
+  </zip-file>
+</artifact-configuration>

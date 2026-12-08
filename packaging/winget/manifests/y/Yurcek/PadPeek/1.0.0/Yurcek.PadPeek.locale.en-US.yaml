@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.10.0.schema.json
+
+PackageIdentifier: Yurcek.PadPeek
+PackageVersion: 1.0.0
+PackageLocale: en-US
+Publisher: Yurcek
+PublisherUrl: https://github.com/Yurcek
+PublisherSupportUrl: https://github.com/Yurcek/PadPeek/issues
+PackageName: PadPeek
+PackageUrl: https://github.com/Yurcek/PadPeek
+License: MIT
+LicenseUrl: https://github.com/Yurcek/PadPeek/blob/main/LICENSE
+Copyright: Copyright (c) 2026 Yuri Gentili
+ShortDescription: Battery, stats and stick health for PlayStation controllers on Windows.
+Description: |-
+  PadPeek is a small tray app for DualSense, DualSense Edge and DualShock 4 controllers.
+  Press the PS button and a status card with the battery level slides into the corner of the screen, without stealing focus from your game.
+  It also shows battery estimates learned from your controller, play-time statistics, a live input tester, a stick drift check and an experimental stick calibration.
+  Works over USB and Bluetooth, in 8 languages.
+Moniker: padpeek
+Tags:
+- battery
+- controller
+- dualsense
+- dualshock
+- dualshock4
+- gamepad
+- playstation
+- ps4
+- ps5
+- tray
+ReleaseNotesUrl: https://github.com/Yurcek/PadPeek/releases/tag/v1.0.0
+ManifestType: defaultLocale
+ManifestVersion: 1.10.0
