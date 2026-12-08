@@ -1,0 +1,311 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Media;
+using PadPeek.Core;
+using PadPeek.Services;
+
+namespace PadPeek.ViewModels;
+
+public sealed record ButtonStat(string Name, long Count, double Fraction);
+
+public sealed record Swatch(string Name, string Hex)
+{
+    public Brush Brush { get; } = new SolidColorBrush((Color)ColorConverter.ConvertFromString(Hex));
+}
+
+public sealed class ControllerViewModel : ObservableObject
+{
+    public static readonly IReadOnlyList<Swatch> Swatches = new[]
+    {
+        new Swatch("Blu", "#2F6BFF"), new Swatch("Azzurro", "#00C8FF"), new Swatch("Verde", "#20E070"),
+        new Swatch("Giallo", "#FFD000"), new Swatch("Arancione", "#FF7A00"), new Swatch("Rosso", "#FF2030"),
+        new Swatch("Rosa", "#FF40B0"), new Swatch("Viola", "#9040FF"), new Swatch("Bianco", "#FFFFFF"),
+        new Swatch("Spento", "#000000"),
+    };
+
+    private static readonly Color DefaultLightbar = Color.FromRgb(0x2F, 0x6B, 0xFF);
+
+    private readonly AppSettings _settings;
+    private ControllerState _state = ControllerState.Empty;
+    private int _historyCount = -1;
+    private DateTime _historyStamp;
+    private IReadOnlyList<BatterySample> _history = Array.Empty<BatterySample>();
+    private IReadOnlyList<ButtonStat> _topButtons = Array.Empty<ButtonStat>();
+
+    public ControllerViewModel(Controller controller, ControllerProfile profile, AppSettings settings)
+    {
+        Controller = controller;
+        Profile = profile;
+        _settings = settings;
+        SetLightbarCommand = new RelayCommand(p => SetLightbar(p as string));
+        DisconnectCommand = new RelayCommand(_ => Controller.DisconnectBluetooth(), _ => CanDisconnect);
+        Refresh();
+    }
+
+    public Controller Controller { get; }
+    public ControllerProfile Profile { get; }
+
+    public ICommand SetLightbarCommand { get; }
+    public ICommand DisconnectCommand { get; }
+    public IReadOnlyList<Swatch> LightbarSwatches => Swatches;
+
+    // ------------------------------------------------------------ identity
+
+    public string Name => string.IsNullOrWhiteSpace(Profile.Nickname) ? Controller.ModelName : Profile.Nickname!;
+
+    public string Nickname
+    {
+        get => Profile.Nickname ?? Controller.ModelName;
+        set
+        {
+            string? v = string.IsNullOrWhiteSpace(value) || value.Trim() == Controller.ModelName ? null : value.Trim();
+            if (Profile.Nickname == v) return;
+            Profile.Nickname = v;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(Name));
+            OnPropertyChanged(nameof(Subtitle));
+        }
+    }
+
+    public string ModelName => Controller.ModelName;
+    public string Subtitle => Profile.Nickname is null ? "Fai clic sul nome per rinominarlo" : Controller.ModelName;
+    public bool IsDarkBody => Controller.Kind == ControllerKind.DualShock4;
+    public bool IsBluetooth => Controller.Connection == ConnectionType.Bluetooth;
+    public string ConnectionText => IsBluetooth ? "Bluetooth" : "USB";
+    public string ConnectionGlyph => IsBluetooth ? "" : "";
+    public string MacText => Controller.Mac ?? "Non disponibile";
+    public string FirmwareText => Controller.FirmwareVersion ?? "Non disponibile";
+    public string HardwareText => Controller.HardwareVersion ?? "Non disponibile";
+    public bool CanDisconnect => IsBluetooth && Controller.Mac is not null;
+    public bool SupportsPlayerLeds => Controller.SupportsPlayerLeds;
+    public Size TouchpadSize
+    {
+        get
+        {
+            var (w, h) = DeviceIds.TouchpadSize(Controller.Kind);
+            return new Size(w, h);
+        }
+    }
+
+    // ------------------------------------------------------------ live state
+
+    public ControllerState State { get => _state; private set => SetField(ref _state, value); }
+
+    public int BatteryValue => State.BatteryPercent ?? -1;
+    public BatteryStatus BatteryStatus => State.BatteryStatus;
+    public bool IsCharging => State.BatteryStatus == BatteryStatus.Charging;
+
+    public string BatteryText => State.BatteryPercent is int p ? p + "%" : "—";
+
+    public string StatusText => State.BatteryStatus switch
+    {
+        BatteryStatus.Charging => "In carica",
+        BatteryStatus.Full => "Carica completa",
+        BatteryStatus.Discharging => State.BatteryPercent <= _settings.LowBatteryThreshold ? "Batteria scarica" : "In uso",
+        BatteryStatus.NotCharging => "Carica in pausa (temperatura)",
+        BatteryStatus.Error => "Errore batteria",
+        _ => IsBluetooth && !State.Extended ? "Batteria non disponibile" : "In attesa di dati…",
+    };
+
+    public string RemainingText
+    {
+        get
+        {
+            var est = BatteryEstimator.Estimate(Profile, State);
+            if (est is null) return IsBluetooth && !State.Extended ? "Attiva la modalità Bluetooth estesa" : "";
+            return State.BatteryStatus == BatteryStatus.Charging
+                ? "Piena tra ~" + Fmt.Duration(est.Value)
+                : "~" + Fmt.Duration(est.Value) + " rimanenti";
+        }
+    }
+
+    public string RemainingShort
+    {
+        get
+        {
+            if (State.BatteryStatus == BatteryStatus.Full) return "100%";
+            var est = BatteryEstimator.Estimate(Profile, State);
+            return est is null ? "—" : Fmt.Duration(est.Value);
+        }
+    }
+
+    public string RemainingCaption => State.BatteryStatus switch
+    {
+        BatteryStatus.Charging => "alla carica completa",
+        BatteryStatus.Full => "carica completa",
+        _ => "di autonomia stimata",
+    };
+
+    public string SessionText => Fmt.Duration(DateTime.Now - Controller.ConnectedAt);
+    public string SessionLine => "Connesso da " + SessionText;
+    public string RateText => Controller.ReportRate > 0 ? Math.Round(Controller.ReportRate) + " Hz" : "—";
+    public string ReportModeText => State.Extended ? "Report completo" : "Report base";
+    public string AudioText => State.HeadphonesPlugged ? "Cuffie collegate" : State.MicPlugged ? "Microfono collegato" : "Jack libero";
+
+    // ------------------------------------------------------------ stats
+
+    public string TotalTimeText => Fmt.Duration(TimeSpan.FromSeconds(Profile.TotalSeconds));
+    public string SessionsText => Profile.Sessions == 1 ? "in 1 sessione" : $"in {Profile.Sessions} sessioni";
+    public string LongestText => Fmt.Duration(TimeSpan.FromSeconds(Profile.LongestSessionSeconds));
+    public string FirstSeenText => Profile.FirstSeen.ToString("d MMMM yyyy", CultureInfo.CurrentCulture);
+    public string PressesText => Profile.TotalPresses.ToString("N0", CultureInfo.CurrentCulture);
+    public string PressesCaption => "dal " + Profile.FirstSeen.ToString("d MMM", CultureInfo.CurrentCulture);
+    public string DrainText => Profile.DrainPerHour > 0 ? $"{Profile.DrainPerHour:0.#} %/h" : "In apprendimento";
+    public string ChargeText => Profile.ChargePerHour > 0 ? $"{Profile.ChargePerHour:0.#} %/h" : "In apprendimento";
+    public string FullDrainText => Profile.DrainPerHour > 0 ? "~" + Fmt.Duration(TimeSpan.FromHours(100 / Profile.DrainPerHour)) : "—";
+
+    public IReadOnlyList<BatterySample> History { get => _history; private set => SetField(ref _history, value); }
+    public IReadOnlyList<ButtonStat> TopButtons { get => _topButtons; private set => SetField(ref _topButtons, value); }
+
+    // ------------------------------------------------------------ live input page
+
+    public double L2Value => State.L2 / 255.0;
+    public double R2Value => State.R2 / 255.0;
+    public string L2Text => $"{State.L2 * 100 / 255}%";
+    public string R2Text => $"{State.R2 * 100 / 255}%";
+    public string LeftStickText => StickText(State.LX, State.LY);
+    public string RightStickText => StickText(State.RX, State.RY);
+    public string LeftDriftText => DriftText(State.LX, State.LY);
+    public string RightDriftText => DriftText(State.RX, State.RY);
+    public string TouchText
+    {
+        get
+        {
+            var t = new[] { State.Touch1, State.Touch2 }.Where(x => x.Active).ToList();
+            if (!State.Extended) return "Non disponibile in modalità base";
+            return t.Count == 0 ? "Nessun tocco" : string.Join("   ", t.Select(x => $"({x.X}, {x.Y})"));
+        }
+    }
+    public string PressedText
+    {
+        get
+        {
+            var names = Enumerable.Range(0, ControllerState.ButtonBitCount)
+                .Select(i => (Buttons)(1u << i))
+                .Where(b => State.IsPressed(b))
+                .Select(b => DeviceIds.ButtonName(b, Controller.Kind))
+                .ToList();
+            return names.Count == 0 ? "Nessuno" : string.Join(" · ", names);
+        }
+    }
+
+    private static string StickText(byte x, byte y) =>
+        $"X {(x - 128) / 128.0:+0.00;-0.00; 0.00}   Y {(128 - y) / 128.0:+0.00;-0.00; 0.00}";
+
+    private static string DriftText(byte x, byte y)
+    {
+        double d = Math.Min(100, Math.Sqrt(Math.Pow(x - 127.5, 2) + Math.Pow(y - 127.5, 2)) / 127.5 * 100);
+        return $"Scostamento dal centro {d:0.0}%";
+    }
+
+    // ------------------------------------------------------------ lights
+
+    public Color LightbarColor =>
+        Profile.LightbarColor is { } hex ? (Color)ColorConverter.ConvertFromString(hex) : DefaultLightbar;
+
+    public bool ApplyLightbarOnConnect
+    {
+        get => Profile.ApplyLightbarOnConnect;
+        set
+        {
+            Profile.ApplyLightbarOnConnect = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public int PlayerLeds
+    {
+        get => Profile.PlayerLeds;
+        set
+        {
+            Profile.PlayerLeds = value;
+            Controller.SetPlayerLeds(value);
+            OnPropertyChanged();
+        }
+    }
+
+    private void SetLightbar(string? hex)
+    {
+        if (hex is null) return;
+        var c = (Color)ColorConverter.ConvertFromString(hex);
+        Profile.LightbarColor = hex;
+        Controller.SetLightbar(c.R, c.G, c.B);
+        OnPropertyChanged(nameof(LightbarColor));
+    }
+
+    /// <summary>Re-applies the saved lightbar / player LEDs (on connect).</summary>
+    public void ApplySavedLights()
+    {
+        if (!Profile.ApplyLightbarOnConnect) return;
+        if (Profile.LightbarColor is { } hex)
+        {
+            var c = (Color)ColorConverter.ConvertFromString(hex);
+            Controller.SetLightbar(c.R, c.G, c.B);
+        }
+        if (Profile.PlayerLeds >= 0 && SupportsPlayerLeds) Controller.SetPlayerLeds(Profile.PlayerLeds);
+    }
+
+    // ------------------------------------------------------------ refresh
+
+    private static readonly string[] SlowProps =
+    {
+        nameof(BatteryValue), nameof(BatteryStatus), nameof(IsCharging), nameof(BatteryText), nameof(StatusText),
+        nameof(RemainingText), nameof(RemainingShort), nameof(RemainingCaption), nameof(SessionText), nameof(SessionLine),
+        nameof(RateText), nameof(ReportModeText), nameof(AudioText), nameof(TotalTimeText), nameof(SessionsText),
+        nameof(LongestText), nameof(PressesText), nameof(DrainText), nameof(ChargeText), nameof(FullDrainText),
+        nameof(FirmwareText), nameof(HardwareText), nameof(MacText), nameof(CanDisconnect),
+    };
+
+    private static readonly string[] LiveProps =
+    {
+        nameof(L2Value), nameof(R2Value), nameof(L2Text), nameof(R2Text), nameof(LeftStickText), nameof(RightStickText),
+        nameof(LeftDriftText), nameof(RightDriftText), nameof(TouchText), nameof(PressedText),
+    };
+
+    /// <summary>Once per second: battery, timers, stats.</summary>
+    public void Refresh()
+    {
+        State = Controller.State;
+        foreach (var p in SlowProps) OnPropertyChanged(p);
+
+        if (Profile.BatteryHistory.Count != _historyCount || DateTime.Now - _historyStamp > TimeSpan.FromMinutes(1))
+        {
+            _historyCount = Profile.BatteryHistory.Count;
+            _historyStamp = DateTime.Now;
+            History = Profile.BatteryHistory.ToList();
+        }
+
+        long max = Profile.ButtonPresses.Values.DefaultIfEmpty(0).Max();
+        var top = Profile.ButtonPresses
+            .Where(kv => kv.Value > 0)
+            .OrderByDescending(kv => kv.Value)
+            .Take(10)
+            .Select(kv => new ButtonStat(
+                Enum.TryParse<Buttons>(kv.Key, out var b) ? DeviceIds.ButtonName(b, Controller.Kind) : kv.Key,
+                kv.Value, max > 0 ? (double)kv.Value / max : 0))
+            .ToList();
+        if (!top.SequenceEqual(TopButtons)) TopButtons = top;
+    }
+
+    /// <summary>~30 Hz while the input page is visible.</summary>
+    public void RefreshLive()
+    {
+        State = Controller.State;
+        foreach (var p in LiveProps) OnPropertyChanged(p);
+    }
+}
+
+public static class Fmt
+{
+    public static string Duration(TimeSpan t)
+    {
+        if (t.TotalMinutes < 1) return "< 1 min";
+        if (t.TotalHours < 1) return $"{(int)t.TotalMinutes} min";
+        if (t.TotalHours < 100) return $"{(int)t.TotalHours} h {t.Minutes:00} min";
+        return $"{(int)t.TotalHours} h";
+    }
+}
