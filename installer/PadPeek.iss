@@ -23,6 +23,7 @@ MinVersion=10.0
 ; L'istanza in esecuzione viene chiusa dal codice in fondo (PadPeek.exe --exit).
 CloseApplications=yes
 UninstallDisplayIcon={app}\{#AppExe}
+SetupIconFile=..\src\PadPeek\Assets\PadPeek.ico
 UninstallDisplayName={#AppName}
 OutputDir=..\publish\installer
 OutputBaseFilename=PadPeek-Setup-{#AppVersion}

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>PadPeek (16-24 px)</title>
+  <path d="M224 112A96 96 0 1 1 32 112A96 96 0 1 1 224 112ZM192 112A64 64 0 1 0 64 112A64 64 0 1 0 192 112Z" fill="#FFFFFF" fill-rule="evenodd"/>
+  <path d="M32 112H64V224A16 16 0 0 1 32 224Z" fill="#FFFFFF"/>
+  <circle cx="144" cy="112" r="32" fill="#4C8DFF"/>
+</svg>

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>PadPeek concept A, Tilt</title>
+  <!-- ring r 78-104 (270deg, round ends r 13); cap r 36 pushed 68 along -45deg so its edge is flush with the ring's outer circle -->
+  <path d="M232 128A104 104 0 1 1 128 24A13 13 0 0 1 128 50A78 78 0 1 0 206 128A13 13 0 0 1 232 128Z" fill="#000"/>
+  <circle cx="176.08" cy="79.92" r="36" fill="#000"/>
+</svg>

@@ -342,7 +342,6 @@ public partial class App : Application
         if (_main is null)
         {
             _main = new MainWindow(_vm);
-            try { _main.Icon = TrayIcon.AppIcon(); } catch { /* cosmetic */ }
         }
         if (!_main.IsVisible) _main.Show();
         if (_main.WindowState == WindowState.Minimized) _main.WindowState = WindowState.Normal;

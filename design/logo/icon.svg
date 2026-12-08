@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>PadPeek app icon</title>
+  <defs><linearGradient id="t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5E9BFF"/><stop offset="1" stop-color="#3B78F0"/></linearGradient></defs>
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#t)"/>
+  <g transform="translate(128 128) scale(0.72) translate(-128 -128)">
+    <path d="M208 112A80 80 0 1 1 48 112A80 80 0 1 1 208 112ZM176 112A48 48 0 1 0 80 112A48 48 0 1 0 176 112Z" fill="#FFFFFF" fill-rule="evenodd"/>
+    <path d="M48 112H80V208A16 16 0 0 1 48 208Z" fill="#FFFFFF"/>
+    <circle cx="142" cy="112" r="22" fill="#0E1320"/>
+  </g>
+</svg>

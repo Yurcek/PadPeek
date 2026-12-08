@@ -1,23 +1,24 @@
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
-using System.Drawing.Text;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
-using System.Windows.Interop;
-using System.Windows.Media.Imaging;
+using Microsoft.Win32;
 
 namespace PadPeek.UI;
 
-/// <summary>Notification-area icon with a live battery bar and a context menu.</summary>
+/// <summary>Notification-area icon (the PadPeek mark with a battery status light) and its context menu.</summary>
 public sealed class TrayIcon : IDisposable
 {
     [DllImport("user32.dll")] private static extern bool DestroyIcon(IntPtr h);
+
+    private static readonly Color Brand = Color.FromArgb(0x4C, 0x8D, 0xFF);
 
     private readonly NotifyIcon _icon;
     private readonly ToolStripMenuItem _startup;
     private IntPtr _hIcon;
     private string _lastKey = "";
+    private (int? Percent, bool Charging, bool Connected, bool ShowBar) _last;
 
     public event Action? ShowPopupRequested;
     public event Action? OpenRequested;
@@ -42,6 +43,7 @@ public sealed class TrayIcon : IDisposable
         _icon.MouseDoubleClick += (_, e) => { if (e.Button == MouseButtons.Left) OpenRequested?.Invoke(); };
         Update(null, false, false, "PadPeek — nessun controller");
         _icon.Visible = true;
+        SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
     }
 
     public void SetStartupChecked(bool value)
@@ -51,88 +53,101 @@ public sealed class TrayIcon : IDisposable
 
     /// <param name="percent">Battery of the lowest pad, or null.</param>
     /// <param name="connected">Any pad connected.</param>
+    /// <param name="showBar">Colour the stick cap by battery state.</param>
     public void Update(int? percent, bool charging, bool connected, string tooltip, bool showBar = true)
     {
         _icon.Text = tooltip.Length > 127 ? tooltip[..127] : tooltip;
-        string key = $"{percent}|{charging}|{connected}|{showBar}";
+        _last = (percent, charging, connected, showBar);
+        Redraw();
+    }
+
+    private void Redraw()
+    {
+        var (percent, charging, connected, showBar) = _last;
+        int size = Math.Clamp(SystemInformation.SmallIconSize.Width, 16, 64);
+        bool light = LightTaskbar();
+        string key = $"{percent}|{charging}|{connected}|{showBar}|{size}|{light}";
         if (key == _lastKey) return;
         _lastKey = key;
 
-        using var bmp = Render(percent, charging, connected, showBar);
+        using var bmp = Render(percent, charging, connected, showBar, size, light);
         IntPtr h = bmp.GetHicon();
         _icon.Icon = Icon.FromHandle(h);
         if (_hIcon != IntPtr.Zero) DestroyIcon(_hIcon);
         _hIcon = h;
     }
 
-    /// <summary>The same artwork as a WPF image, for window icons.</summary>
-    public static BitmapSource AppIcon()
+    private void OnUserPreferenceChanged(object? sender, UserPreferenceChangedEventArgs e)
     {
-        using var bmp = Render(null, false, true, false, 64);
-        IntPtr h = bmp.GetHicon();
+        // The taskbar theme (or DPI) may have changed: redraw on the UI thread.
+        System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
+        {
+            _lastKey = "";
+            Redraw();
+        });
+    }
+
+    private static bool LightTaskbar()
+    {
         try
         {
-            var src = Imaging.CreateBitmapSourceFromHIcon(h, System.Windows.Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
-            src.Freeze();
-            return src;
+            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+            return key?.GetValue("SystemUsesLightTheme") is int v && v == 1;
         }
-        finally
+        catch
         {
-            DestroyIcon(h);
+            return false;
         }
     }
 
-    private static Bitmap Render(int? percent, bool charging, bool connected, bool showBar, int size = 0)
+    /// <summary>
+    /// The PadPeek mark (design/logo/build.py, 256 grid) for the notification area: the P in the taskbar's
+    /// foreground colour, the stick cap as a status light. Small cut up to 24 px, regular from 32.
+    /// </summary>
+    public static Bitmap Render(int? percent, bool charging, bool connected, bool showBar, int size, bool light)
     {
-        if (size == 0) size = 32;
         var bmp = new Bitmap(size, size);
         using var g = Graphics.FromImage(bmp);
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
         g.Clear(Color.Transparent);
+        g.ScaleTransform(size / 256f, size / 256f);
 
-        float s = size / 32f;
-        var glyphColor = connected ? Color.White : Color.FromArgb(150, 255, 255, 255);
-        using (var font = new Font("Segoe Fluent Icons", 22 * s, GraphicsUnit.Pixel))
-        using (var fallback = new Font("Segoe MDL2 Assets", 22 * s, GraphicsUnit.Pixel))
-        using (var brush = new SolidBrush(glyphColor))
-        {
-            var f = font.Name == "Segoe Fluent Icons" ? font : fallback;
-            var fmt = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-            float glyphTop = showBar && percent is not null ? -3 * s : 0;
-            g.DrawString("", f, brush, new RectangleF(0, glyphTop, size, size), fmt);
-        }
+        bool small = size < 32;
+        const float cx = 128, cy = 112;
+        float R = small ? 96 : 80, r = small ? 64 : 48, stemX = small ? 32 : 48, foot = small ? 240 : 224;
+        float capR = small ? 32 : 22, capX = cx + (small ? 16 : 14);
+        float w = R - r;
 
-        if (showBar && percent is int p)
-        {
-            var color = charging ? Color.FromArgb(0x30, 0xD1, 0x58)
-                : p <= 20 ? Color.FromArgb(0xFF, 0x5F, 0x57)
-                : p <= 40 ? Color.FromArgb(0xFF, 0xB3, 0x40)
-                : Color.FromArgb(0x30, 0xD1, 0x58);
-            var track = new RectangleF(4 * s, 25 * s, 24 * s, 5 * s);
-            using var trackBrush = new SolidBrush(Color.FromArgb(110, 255, 255, 255));
-            using var fill = new SolidBrush(color);
-            FillRounded(g, trackBrush, track, 2 * s);
-            var fillRect = new RectangleF(track.X, track.Y, Math.Max(track.Width * p / 100f, 3 * s), track.Height);
-            FillRounded(g, fill, fillRect, 2 * s);
-        }
+        using var p = new GraphicsPath(FillMode.Winding);
+        p.AddEllipse(cx - R, cy - R, 2 * R, 2 * R);          // bowl, clockwise
+        p.StartFigure();
+        p.AddArc(cx - r, cy - r, 2 * r, 2 * r, 0, -360);     // counter, counter-clockwise = hole
+        p.CloseFigure();
+        p.StartFigure();                                      // stem with round foot, clockwise
+        p.AddLine(stemX, cy, stemX + w, cy);
+        p.AddLine(stemX + w, cy, stemX + w, foot - w / 2);
+        p.AddArc(stemX, foot - w, w, w, 0, 180);
+        p.CloseFigure();
+
+        var fg = light ? Color.FromArgb(0x1A, 0x1A, 0x1A) : Color.White;
+        if (!connected) fg = Color.FromArgb(140, fg);
+        Color cap = !connected ? fg
+            : showBar && percent is int pc
+                ? charging ? Color.FromArgb(0x30, 0xD1, 0x58)
+                : pc <= 20 ? Color.FromArgb(0xFF, 0x5F, 0x57)
+                : pc <= 40 ? Color.FromArgb(0xFF, 0xB3, 0x40)
+                : Brand
+            : Brand;
+
+        using (var b = new SolidBrush(fg)) g.FillPath(b, p);
+        using (var b = new SolidBrush(cap)) g.FillEllipse(b, capX - capR, cy - capR, 2 * capR, 2 * capR);
         return bmp;
-    }
-
-    private static void FillRounded(Graphics g, Brush b, RectangleF r, float radius)
-    {
-        using var path = new GraphicsPath();
-        float d = radius * 2;
-        path.AddArc(r.X, r.Y, d, d, 180, 90);
-        path.AddArc(r.Right - d, r.Y, d, d, 270, 90);
-        path.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
-        path.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
-        path.CloseFigure();
-        g.FillPath(b, path);
     }
 
     public void Dispose()
     {
+        SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
         _icon.Visible = false;
         _icon.Dispose();
         if (_hIcon != IntPtr.Zero) DestroyIcon(_hIcon);

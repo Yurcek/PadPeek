@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 8 460 352">
+  <title>PadPeek</title>
+  <g transform="translate(102 0)">
+    <path d="M208 112A80 80 0 1 1 48 112A80 80 0 1 1 208 112ZM176 112A48 48 0 1 0 80 112A48 48 0 1 0 176 112Z" fill="#0E1320" fill-rule="evenodd"/>
+    <path d="M48 112H80V208A16 16 0 0 1 48 208Z" fill="#0E1320"/>
+    <circle cx="142" cy="112" r="22" fill="#4C8DFF"/>
+  </g>
+  <g transform="translate(28.5 236) scale(0.5)">
+    <path d="M96 88A48 48 0 1 1 0 88A48 48 0 1 1 96 88ZM72 88A24 24 0 1 0 24 88A24 24 0 1 0 72 88Z" fill="#0E1320" fill-rule="evenodd"/>
+    <path d="M0 88H24V188A12 12 0 0 1 0 188Z" fill="#0E1320" fill-rule="evenodd"/>
+    <path d="M224 140A60 60 0 1 1 104 140A60 60 0 1 1 224 140ZM200 140A36 36 0 1 0 128 140A36 36 0 1 0 200 140Z" fill="#0E1320" fill-rule="evenodd"/>
+    <path d="M200 92A12 12 0 0 1 224 92V188A12 12 0 0 1 200 188Z" fill="#0E1320" fill-rule="evenodd"/>
+    <path d="M354 140A60 60 0 1 1 234 140A60 60 0 1 1 354 140ZM330 140A36 36 0 1 0 258 140A36 36 0 1 0 330 140Z" fill="#0E1320" fill-rule="evenodd"/>
+    <path d="M330 52A12 12 0 0 1 354 52V188A12 12 0 0 1 330 188Z" fill="#0E1320" fill-rule="evenodd"/>
+    <path d="M470 88A48 48 0 1 1 374 88A48 48 0 1 1 470 88ZM446 88A24 24 0 1 0 398 88A24 24 0 1 0 446 88Z" fill="#0E1320" fill-rule="evenodd"/>
+    <path d="M374 88H398V188A12 12 0 0 1 374 188Z" fill="#0E1320" fill-rule="evenodd"/>
+    <path d="M598 140A60 60 0 1 0 576.57 185.96A12 12 0 0 0 561.14 167.58A36 36 0 1 1 574 140Z" fill="#0E1320" fill-rule="evenodd"/>
+    <path d="M498 128H596.79V152H498Z" fill="#0E1320" fill-rule="evenodd"/>
+    <path d="M722 140A60 60 0 1 0 700.57 185.96A12 12 0 0 0 685.14 167.58A36 36 0 1 1 698 140Z" fill="#0E1320" fill-rule="evenodd"/>
+    <path d="M622 128H720.79V152H622Z" fill="#0E1320" fill-rule="evenodd"/>
+    <path d="M734 52A12 12 0 0 1 758 52V188A12 12 0 0 1 734 188Z" fill="#0E1320" fill-rule="evenodd"/>
+    <path d="M754.49 148.49L802.49 100.49A12 12 0 0 0 785.51 83.51L737.51 131.51A12 12 0 0 0 754.49 148.49Z" fill="#0E1320" fill-rule="evenodd"/>
+    <path d="M737.51 148.49L785.51 196.49A12 12 0 0 0 802.49 179.51L754.49 131.51A12 12 0 0 0 737.51 148.49Z" fill="#0E1320" fill-rule="evenodd"/>
+  </g>
+</svg>

@@ -28,6 +28,38 @@
         <GradientStop Offset="1" Color="#2F5FE0" />
     </LinearGradientBrush>
 
+    <!-- Brand mark (design/logo/build.py, 256 grid): P = ring bowl + stem (nonzero), cap = the peeking stick.
+         Regular cut for 32 px and up, small cut (pixel-grid) for 16-24 px. -->
+    <SolidColorBrush x:Key="BrandInk" Color="#0E1320" />
+    <Geometry x:Key="LogoP">F1 M208,112A80,80 0 1 1 48,112A80,80 0 1 1 208,112Z M176,112A48,48 0 1 0 80,112A48,48 0 1 0 176,112Z M48,112H80V208A16,16 0 0 1 48,208Z</Geometry>
+    <EllipseGeometry x:Key="LogoCap" Center="142,112" RadiusX="22" RadiusY="22" />
+    <Geometry x:Key="LogoPSmall">F1 M224,112A96,96 0 1 1 32,112A96,96 0 1 1 224,112Z M192,112A64,64 0 1 0 64,112A64,64 0 1 0 192,112Z M32,112H64V224A16,16 0 0 1 32,224Z</Geometry>
+    <EllipseGeometry x:Key="LogoCapSmall" Center="144,112" RadiusX="32" RadiusY="32" />
+
+    <!-- Brand mark for the blue tiles (white P, ink cap), as in the app icon. Tag="Small" picks the 16-24 px cut. -->
+    <Style x:Key="BrandMark" TargetType="ContentControl">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="IsHitTestVisible" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContentControl">
+                    <Viewbox>
+                        <Canvas Width="256" Height="256">
+                            <Path x:Name="P" Data="{StaticResource LogoP}" Fill="White" />
+                            <Path x:Name="Cap" Data="{StaticResource LogoCap}" Fill="{StaticResource BrandInk}" />
+                        </Canvas>
+                    </Viewbox>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Tag" Value="Small">
+                            <Setter TargetName="P" Property="Data" Value="{StaticResource LogoPSmall}" />
+                            <Setter TargetName="Cap" Property="Data" Value="{StaticResource LogoCapSmall}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <LinearGradientBrush x:Key="PopupBrush" StartPoint="0,0" EndPoint="0,1">
         <GradientStop Offset="0" Color="#F7262830" />
         <GradientStop Offset="1" Color="#F71C1D23" />

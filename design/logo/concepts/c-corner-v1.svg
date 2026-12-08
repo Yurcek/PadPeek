@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- C "Corner": popup tile 24-200 (rx 40) with a 64 bite at (184,184); stick cap r 48 sits in the bite and pokes out of the corner -->
+  <path d="M64 24H160A40 40 0 0 1 200 64V122.03A64 64 0 0 0 122.03 200H64A40 40 0 0 1 24 160V64A40 40 0 0 1 64 24Z" fill="#000"/>
+  <circle cx="184" cy="184" r="48" fill="#000"/>
+</svg>

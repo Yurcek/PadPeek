@@ -25,7 +25,7 @@
                 <Grid>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Border Width="20" Height="20" CornerRadius="5" Background="{StaticResource AccentGradient}">
-                            <TextBlock Style="{StaticResource Icon}" Text="&#xE7FC;" FontSize="11" HorizontalAlignment="Center" />
+                            <ContentControl Style="{StaticResource BrandMark}" Tag="Small" Margin="2" />
                         </Border>
                         <TextBlock x:Name="HeaderText" Text="PadPeek" Margin="8,0,0,0" FontSize="12"
                                    Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center" />

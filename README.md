@@ -82,6 +82,9 @@ src/PadPeek/
   Services/    impostazioni, profili e statistiche, stima batteria, avvio automatico
   ViewModels/  stato esposto all'interfaccia
   UI/          finestra principale, popup, icona di notifica, controlli disegnati
+  Assets/      icona dell'app (PadPeek.ico)
+design/logo/   logo, icone e guida d'uso (generati da build.py)
+installer/     script Inno Setup
 ```
 
 I formati dei report seguono il driver Linux `hid-playstation`.

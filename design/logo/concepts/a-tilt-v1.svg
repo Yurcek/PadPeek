@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- A "Tilt": 270deg gauge ring (r 82-104, round ends r 11) + stick cap r 38 pushed 58 along -45deg into the gap -->
+  <path d="M232 128A104 104 0 1 1 128 24A11 11 0 0 1 128 46A82 82 0 1 0 210 128A11 11 0 0 1 232 128Z" fill="#000"/>
+  <circle cx="169.01" cy="86.99" r="38" fill="#000"/>
+</svg>

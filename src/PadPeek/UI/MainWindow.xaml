@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="clr-namespace:PadPeek.UI.Controls"
-        Title="PadPeek" Width="1080" Height="720" MinWidth="900" MinHeight="600"
+        Title="PadPeek" Icon="/Assets/PadPeek.ico" Width="1080" Height="720" MinWidth="900" MinHeight="600"
         WindowStartupLocation="CenterScreen" FontFamily="{StaticResource UiFont}"
         Foreground="{StaticResource TextPrimary}" UseLayoutRounding="True">
     <Grid>
@@ -15,7 +15,7 @@
         <DockPanel Margin="14,14,10,16">
             <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="8,0,0,24">
                 <Border Width="36" Height="36" CornerRadius="10" Background="{StaticResource AccentGradient}">
-                    <TextBlock Style="{StaticResource Icon}" Text="&#xE7FC;" FontSize="18" HorizontalAlignment="Center" />
+                    <ContentControl Style="{StaticResource BrandMark}" Margin="5" />
                 </Border>
                 <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
                     <TextBlock Text="PadPeek" FontSize="16" FontWeight="SemiBold" />
@@ -495,8 +495,8 @@
                                 <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding Settings.TrayShowsBattery}" />
                                 <TextBlock Style="{StaticResource Icon}" Text="&#xE9F5;" Margin="0,0,16,0" />
                                 <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="Livello nell'icona di sistema" FontSize="14" />
-                                    <TextBlock Style="{StaticResource Caption}" Text="Disegna una barra della batteria sotto l'icona nell'area di notifica." />
+                                    <TextBlock Text="Stato batteria nell'icona di sistema" FontSize="14" />
+                                    <TextBlock Style="{StaticResource Caption}" Text="Il punto dell'icona diventa ambra sotto il 40%, rosso sotto il 20% e verde in carica." />
                                 </StackPanel>
                             </DockPanel>
                         </Border>
