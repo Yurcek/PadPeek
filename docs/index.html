@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PadPeek: your PS controller's battery on Windows</title>
+  <meta name="description" content="Free, open-source Windows app for DualSense, DualSense Edge and DualShock 4. Press PS and see the battery over your game. Stats, input test and stick drift check." />
+  <meta name="theme-color" content="#0E1320" />
+  <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/Yurcek/PadPeek/main/design/logo/exports/icon/icon-64.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="PadPeek: your PS controller's battery on Windows" />
+  <meta property="og:description" content="Press PS on your DualSense or DualShock 4 and see the battery over your game. Free and open source." />
+  <meta property="og:url" content="https://yurcek.github.io/PadPeek/" />
+  <meta property="og:image" content="https://yurcek.github.io/PadPeek/images/hero.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <style>
+    :root {
+      --ink: #0e1320;
+      --ink-2: #151c30;
+      --card: rgba(255, 255, 255, 0.05);
+      --line: rgba(255, 255, 255, 0.1);
+      --text: #ffffff;
+      --text-2: rgba(255, 255, 255, 0.74);
+      --text-3: rgba(255, 255, 255, 0.52);
+      --accent: #4c8dff;
+      --accent-2: #2f5fe0;
+      --ok: #30d158;
+      --warn: #ffb340;
+      --radius: 18px;
+      --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+      --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: var(--font); color: var(--text); line-height: 1.55; -webkit-font-smoothing: antialiased;
+      background:
+        radial-gradient(900px 600px at 50% -120px, rgba(76, 141, 255, 0.28), transparent 70%),
+        linear-gradient(180deg, var(--ink) 0%, #0b101b 100%) fixed;
+      min-height: 100vh;
+    }
+    a { color: inherit; }
+    img { display: block; max-width: 100%; height: auto; }
+    .wrap { width: min(1080px, 100% - 40px); margin: 0 auto; }
+
+    /* top bar */
+    header { padding: 20px 0; }
+    header .wrap { display: flex; align-items: center; gap: 12px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-family: var(--font-display); font-weight: 600; font-size: 20px; text-decoration: none; }
+    .brand svg { width: 34px; height: 34px; }
+    .gh { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text-2); text-decoration: none; padding: 8px 14px; border: 1px solid var(--line); border-radius: 999px; }
+    .gh:hover { color: var(--text); border-color: rgba(255, 255, 255, 0.24); }
+    .gh svg { width: 16px; height: 16px; }
+
+    /* hero */
+    .hero { padding: 40px 0 28px; text-align: center; }
+    .eyebrow { display: inline-block; font-size: 13px; letter-spacing: 0.04em; color: var(--accent); background: rgba(76, 141, 255, 0.12); border: 1px solid rgba(76, 141, 255, 0.35); padding: 6px 14px; border-radius: 999px; margin-bottom: 22px; }
+    h1 { font-family: var(--font-display); font-weight: 700; font-size: clamp(38px, 7vw, 68px); line-height: 1.04; letter-spacing: -0.025em; max-width: 14ch; margin: 0 auto; }
+    h1 em { font-style: normal; color: var(--accent); }
+    .lead { margin: 20px auto 0; max-width: 34em; font-size: clamp(17px, 2.2vw, 19px); color: var(--text-2); }
+
+    /* call to action */
+    .cta { margin: 32px auto 0; max-width: 520px; }
+    .btn { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 60px; padding: 14px 24px; border-radius: 14px; border: 0; cursor: pointer; font: 600 18px/1.2 var(--font); text-decoration: none; transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease; }
+    .btn:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+    .btn-primary { background: linear-gradient(135deg, #5b9bff, var(--accent-2)); color: #fff; box-shadow: 0 10px 30px rgba(76, 141, 255, 0.35); }
+    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 14px 36px rgba(76, 141, 255, 0.45); }
+    .btn-ghost { background: var(--card); color: var(--text); border: 1px solid var(--line); }
+    .btn-ghost:hover { background: rgba(255, 255, 255, 0.09); }
+    .btn svg { width: 22px; height: 22px; flex: none; }
+    .btn small { display: block; font-weight: 400; font-size: 13px; color: rgba(255, 255, 255, 0.8); }
+    .meta { margin-top: 12px; font-size: 14px; color: var(--text-3); }
+    .meta a { color: var(--text-2); }
+    .row { display: grid; gap: 10px; }
+    .mobile-card { text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
+    .mobile-card h2 { font-size: 18px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+    .mobile-card h2 svg { width: 22px; height: 22px; color: var(--accent); flex: none; }
+    .mobile-card p { margin: 8px 0 16px; color: var(--text-2); font-size: 15px; }
+    .url { display: block; text-align: center; margin-top: 14px; font: 600 17px/1.3 ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--text); letter-spacing: 0.01em; }
+    .toast { min-height: 20px; margin-top: 8px; text-align: center; font-size: 14px; color: var(--ok); }
+    [hidden] { display: none !important; }
+
+    /* product shot */
+    .shot { margin: 44px auto 0; max-width: 960px; border-radius: 16px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55); background: #1c1d23; }
+
+    /* sections */
+    section { padding: 72px 0 0; }
+    h2.sec { font-family: var(--font-display); font-weight: 700; font-size: clamp(28px, 4.5vw, 40px); letter-spacing: -0.02em; text-align: center; }
+    .sub { text-align: center; color: var(--text-2); margin: 10px auto 0; max-width: 36em; }
+    .demo { margin: 32px auto 0; max-width: 760px; border-radius: 16px; overflow: hidden; border: 1px solid var(--line); }
+    .grid { margin-top: 36px; display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+    .feat { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; display: flex; flex-direction: column; }
+    .feat img { border-bottom: 1px solid var(--line); aspect-ratio: 1064 / 711; object-fit: cover; object-position: top left; }
+    .feat div { padding: 18px 20px 22px; }
+    .feat h3 { font-size: 18px; font-weight: 600; }
+    .feat p { margin-top: 6px; color: var(--text-2); font-size: 15px; }
+
+    .facts { margin-top: 36px; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+    .fact { display: flex; gap: 12px; align-items: flex-start; padding: 16px 18px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
+    .fact svg { width: 22px; height: 22px; color: var(--ok); flex: none; margin-top: 2px; }
+    .fact b { display: block; font-weight: 600; }
+    .fact span { color: var(--text-2); font-size: 14px; }
+
+    .note { margin: 36px auto 0; max-width: 720px; display: flex; gap: 14px; padding: 18px 20px; border-radius: 14px; background: rgba(255, 179, 64, 0.08); border: 1px solid rgba(255, 179, 64, 0.35); font-size: 15px; color: var(--text-2); }
+    .note svg { width: 22px; height: 22px; color: var(--warn); flex: none; margin-top: 2px; }
+    .note b { color: var(--text); }
+
+    .final { text-align: center; padding: 80px 0 40px; }
+    .final .cta { margin-top: 26px; }
+
+    footer { border-top: 1px solid var(--line); margin-top: 40px; padding: 28px 0 40px; color: var(--text-3); font-size: 14px; }
+    footer .wrap { display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: center; }
+    footer a { color: var(--text-2); text-decoration: none; }
+    footer a:hover { color: var(--text); text-decoration: underline; }
+    footer .right { margin-left: auto; }
+
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .btn { transition: none; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <a class="brand" href="./" aria-label="PadPeek home">
+        <svg viewBox="0 0 256 256" aria-hidden="true"><defs><linearGradient id="ic" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5E9BFF" /><stop offset="1" stop-color="#3B78F0" /></linearGradient></defs><rect x="8" y="8" width="240" height="240" rx="56" fill="url(#ic)" /><g transform="translate(128 128) scale(0.72) translate(-128 -128)"><path d="M208 112A80 80 0 1 1 48 112A80 80 0 1 1 208 112ZM176 112A48 48 0 1 0 80 112A48 48 0 1 0 176 112Z" fill="#fff" fill-rule="evenodd" /><path d="M48 112H80V208A16 16 0 0 1 48 208Z" fill="#fff" /><circle cx="142" cy="112" r="22" fill="#0E1320" /></g></svg>
+        PadPeek
+      </a>
+      <a class="gh" href="https://github.com/Yurcek/PadPeek">
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z" /></svg>
+        Source code
+      </a>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero wrap">
+      <span class="eyebrow">Free · Open source · Windows 10 and 11</span>
+      <h1>Your controller's battery, <em>one press away.</em></h1>
+      <p class="lead">Press PS on your DualSense or DualShock 4 and PadPeek shows the battery over your game. No more surprise "controller disconnected" mid-match.</p>
+
+      <div class="cta" data-cta>
+        <!-- Windows: direct download -->
+        <div class="row" data-when="windows" hidden>
+          <a class="btn btn-primary" data-download href="https://github.com/Yurcek/PadPeek/releases/latest">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M5 21h14" /></svg>
+            <span>Download for Windows <small data-arch-label>Free, about 50 MB</small></span>
+          </a>
+          <p class="meta"><span data-version>Latest release</span> · <a href="https://github.com/Yurcek/PadPeek/releases/latest">Other versions (x64, ARM64, x86)</a></p>
+        </div>
+
+        <!-- Phone or another OS: send it to the PC -->
+        <div class="mobile-card" data-when="elsewhere" hidden>
+          <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2" /><path d="M8 21h8M12 17v4" /></svg>PadPeek runs on your Windows PC</h2>
+          <p>You're not on Windows right now. Send yourself the link and download it when you're at your PC.</p>
+          <div class="row">
+            <button class="btn btn-primary" type="button" data-share>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a2 2 0 002 2h12a2 2 0 002-2v-7M16 6l-4-4-4 4M12 2v14" /></svg>
+              Send the link to my PC
+            </button>
+            <button class="btn btn-ghost" type="button" data-copy>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" /></svg>
+              Copy link
+            </button>
+          </div>
+          <span class="url">yurcek.github.io/PadPeek</span>
+          <div class="toast" role="status" aria-live="polite" data-toast></div>
+        </div>
+      </div>
+
+      <div class="shot"><img src="images/hero.png" width="1600" height="1000" alt="PadPeek's main window with the battery overview, and the status card that appears when you press PS" /></div>
+    </div>
+
+    <section>
+      <div class="wrap">
+        <h2 class="sec">Press PS. Glance. Keep playing.</h2>
+        <p class="sub">A small card slides into the corner with the battery and how long it will last, then gets out of the way. It never steals focus from your game.</p>
+        <div class="demo"><img src="images/demo.gif" width="960" height="540" alt="Pressing PS shows the PadPeek card with the controller's battery" loading="lazy" /></div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <h2 class="sec">More than a battery icon</h2>
+        <div class="grid">
+          <article class="feat"><img src="images/overview.png" width="1064" height="711" alt="Overview page with battery ring and estimate" loading="lazy" /><div><h3>Estimates that learn</h3><p>Time left is learned from how your controller drains and charges, not guessed.</p></div></article>
+          <article class="feat"><img src="images/stats.png" width="1064" height="711" alt="Statistics page with battery history chart" loading="lazy" /><div><h3>Play-time stats</h3><p>Battery history, sessions and your most used buttons.</p></div></article>
+          <article class="feat"><img src="images/input.png" width="1064" height="711" alt="Live input test page" loading="lazy" /><div><h3>Live input test</h3><p>Every button, trigger, stick and touchpad, live.</p></div></article>
+          <article class="feat"><img src="images/calibration.png" width="1064" height="711" alt="Stick calibration page" loading="lazy" /><div><h3>Stick drift check</h3><p>Measure drift and circularity, then recalibrate if you need to.</p></div></article>
+        </div>
+
+        <div class="facts">
+          <div class="fact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5" /></svg><div><b>USB and Bluetooth</b><span>DualSense, DualSense Edge, DualShock 4</span></div></div>
+          <div class="fact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5" /></svg><div><b>No account, no telemetry</b><span>Nothing leaves your PC</span></div></div>
+          <div class="fact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5" /></svg><div><b>No drivers</b><span>Install, plug in, done</span></div></div>
+          <div class="fact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5" /></svg><div><b>8 languages</b><span>One-click updates built in</span></div></div>
+        </div>
+
+        <div class="note">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z" /></svg>
+          <p><b>Windows may say "Windows protected your PC".</b> PadPeek is new and not code-signed yet, so SmartScreen doesn't know it. Click <b>More info</b>, then <b>Run anyway</b>. The full source is on GitHub if you want to check it first.</p>
+        </div>
+      </div>
+    </section>
+
+    <div class="final wrap">
+      <h2 class="sec">Free, for every PC gamer</h2>
+      <p class="sub">MIT licensed. If it saves your match, a star on GitHub helps more people find it.</p>
+      <div class="cta" data-cta></div>
+    </div>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>© 2026 Yuri Gentili · MIT</span>
+      <a href="https://github.com/Yurcek/PadPeek">GitHub</a>
+      <a href="https://github.com/Yurcek/PadPeek#privacy">Privacy</a>
+      <a href="https://ko-fi.com/yurcek">Support on Ko-fi</a>
+      <span class="right">Not affiliated with Sony. PlayStation, DualSense and DualShock are trademarks of Sony Interactive Entertainment.</span>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var PAGE = "https://yurcek.github.io/PadPeek/";
+      var RELEASES = "https://github.com/Yurcek/PadPeek/releases/latest";
+
+      // the bottom call to action repeats the top one
+      var top = document.querySelector("[data-cta]");
+      document.querySelectorAll("[data-cta]").forEach(function (el) { if (el !== top) el.innerHTML = top.innerHTML; });
+
+      var ua = navigator.userAgent;
+      var uad = navigator.userAgentData;
+      var mobile = (uad && uad.mobile) || /Android|iPhone|iPad|iPod|Mobile/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+      var windows = !mobile && ((uad && uad.platform === "Windows") || /Windows NT/.test(ua));
+      document.querySelectorAll('[data-when="windows"]').forEach(function (el) { el.hidden = !windows; });
+      document.querySelectorAll('[data-when="elsewhere"]').forEach(function (el) { el.hidden = windows; });
+
+      function toast(msg) { document.querySelectorAll("[data-toast]").forEach(function (t) { t.textContent = msg; }); }
+      function copy() {
+        var done = function () { toast("Link copied. Open it on your PC."); };
+        if (navigator.clipboard) navigator.clipboard.writeText(PAGE).then(done, function () { toast(PAGE); });
+        else toast(PAGE);
+      }
+      document.querySelectorAll("[data-copy]").forEach(function (b) { b.addEventListener("click", copy); });
+      document.querySelectorAll("[data-share]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          if (navigator.share) {
+            navigator.share({ title: "PadPeek for Windows", text: "Download PadPeek on my PC:", url: PAGE }).catch(function () {});
+          } else {
+            location.href = "mailto:?subject=" + encodeURIComponent("PadPeek for my PC") + "&body=" + encodeURIComponent("Download PadPeek: " + PAGE);
+          }
+        });
+      });
+
+      if (!windows) return;
+
+      // pick the installer for this PC's architecture (falls back to the releases page)
+      function arch() {
+        if (!uad || !uad.getHighEntropyValues) return Promise.resolve("x64");
+        return uad.getHighEntropyValues(["architecture", "bitness"]).then(function (v) {
+          if (v.architecture === "arm") return "arm64";
+          if (v.architecture === "x86" && v.bitness === "32") return "x86";
+          return "x64";
+        }, function () { return "x64"; });
+      }
+      var labels = { x64: "64-bit PC", arm64: "ARM64 PC", x86: "32-bit PC" };
+      Promise.all([arch(), fetch("https://api.github.com/repos/Yurcek/PadPeek/releases/latest").then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })])
+        .then(function (res) {
+          var a = res[0], rel = res[1];
+          if (!rel || !rel.assets) return;
+          var asset = rel.assets.find(function (x) { return x.name.indexOf("-" + a + ".exe") > 0; });
+          if (!asset) return;
+          var mb = Math.round(asset.size / 1048576);
+          document.querySelectorAll("[data-download]").forEach(function (l) { l.href = asset.browser_download_url; });
+          document.querySelectorAll("[data-arch-label]").forEach(function (l) { l.textContent = "Free · " + labels[a] + " · " + mb + " MB"; });
+          document.querySelectorAll("[data-version]").forEach(function (l) { l.textContent = "Version " + rel.tag_name.replace(/^v/, ""); });
+        });
+    })();
+  </script>
+</body>
+</html>
