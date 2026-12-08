@@ -110,6 +110,27 @@ public partial class App : Application
             if (a.PropertyName == nameof(MainViewModel.StartWithWindows)) _tray.SetStartupChecked(StartupService.IsEnabled);
         };
 
+        var updates = _vm.Updates;
+        _tray.UpdateRequested += () =>
+        {
+            ShowMain();
+            if (updates.InstallCommand.CanExecute(null)) updates.InstallCommand.Execute(null);
+        };
+        updates.PropertyChanged += (_, a) =>
+        {
+            if (a.PropertyName is "" or nameof(UpdateViewModel.TrayText))
+                _tray?.SetUpdateItem(updates.IsAvailable ? updates.TrayText : null);
+        };
+        updates.UpdateFound += r =>
+        {
+            // One notification per version; the banner and the tray item stay until it is installed.
+            if (_settings.NotifiedUpdate == r.Tag) return;
+            _settings.NotifiedUpdate = r.Tag;
+            _tray?.ShowBalloon(Loc.T("update.toastTitle"), Loc.T("update.toastBody", r.Version.ToString(3)));
+        };
+        updates.ExitRequested += ExitApp;
+        updates.Start();
+
         _settings.PropertyChanged += OnSettingChanged;
         _settingsSave.Tick += (_, _) =>
         {

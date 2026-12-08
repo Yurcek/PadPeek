@@ -37,6 +37,10 @@
         <Setter Property="CornerRadius" Value="10" />
         <Setter Property="Padding" Value="14,12" />
     </Style>
+    <Style x:Key="AccentBanner" TargetType="Border" BasedOn="{StaticResource WarningBanner}">
+        <Setter Property="Background" Value="#1F4C8DFF" />
+        <Setter Property="BorderBrush" Value="#664C8DFF" />
+    </Style>
     <Style x:Key="DangerBanner" TargetType="Border" BasedOn="{StaticResource WarningBanner}">
         <Setter Property="Background" Value="#24FF5F57" />
         <Setter Property="BorderBrush" Value="#8CFF5F57" />

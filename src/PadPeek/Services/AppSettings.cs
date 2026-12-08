@@ -21,6 +21,8 @@ public sealed class AppSettings : ObservableObject
     private bool _trayShowsBattery = true;
     private bool _firstRunDone;
     private string _language = "";
+    private bool _autoCheckUpdates = true;
+    private string _notifiedUpdate = "";
 
     public bool PopupOnPsButton { get => _popupOnPs; set => SetField(ref _popupOnPs, value); }
     public PsTrigger PsTrigger { get => _psTrigger; set => SetField(ref _psTrigger, value); }
@@ -41,4 +43,10 @@ public sealed class AppSettings : ObservableObject
 
     /// <summary>UI language code (see <see cref="Loc.Languages"/>); empty = follow Windows.</summary>
     public string Language { get => _language; set => SetField(ref _language, value ?? ""); }
+
+    /// <summary>Look for a new release on GitHub at startup and every few hours.</summary>
+    public bool AutoCheckUpdates { get => _autoCheckUpdates; set => SetField(ref _autoCheckUpdates, value); }
+
+    /// <summary>Last release tag announced with a notification, so each version is announced once.</summary>
+    public string NotifiedUpdate { get => _notifiedUpdate; set => SetField(ref _notifiedUpdate, value ?? ""); }
 }

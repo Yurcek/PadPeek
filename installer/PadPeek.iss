@@ -1,7 +1,7 @@
 ﻿; Installer di PadPeek (Inno Setup 6). Compilalo con installer\build.ps1.
 
 #ifndef AppVersion
-  #define AppVersion "0.1.0"
+  #define AppVersion "1.0.0"
 #endif
 #define AppName "PadPeek"
 #define AppExe "PadPeek.exe"
@@ -89,10 +89,17 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+; In-app update (PadPeek runs the setup with /VERYSILENT /UPDATE=1): start the new version again.
+Filename: "{app}\{#AppExe}"; Flags: nowait; Check: IsUpdate
 
 [Code]
 const
   AppMutexName = 'PadPeek.SingleInstance';
+
+function IsUpdate: Boolean;
+begin
+  Result := ExpandConstant('{param:UPDATE|0}') = '1';
+end;
 
 // Chiude PadPeek se è aperto: prima in modo pulito (salva statistiche e impostazioni),
 // poi, come ultima risorsa, terminando il processo.

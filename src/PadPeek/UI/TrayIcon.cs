@@ -16,7 +16,8 @@ public sealed class TrayIcon : IDisposable
     private static readonly Color Brand = Color.FromArgb(0x4C, 0x8D, 0xFF);
 
     private readonly NotifyIcon _icon;
-    private readonly ToolStripMenuItem _startup, _show, _open, _exit;
+    private readonly ToolStripMenuItem _startup, _show, _open, _exit, _update;
+    private readonly ToolStripSeparator _updateSep = new() { Visible = false };
     private IntPtr _hIcon;
     private string _lastKey = "";
     private (int? Percent, bool Charging, bool Connected, bool ShowBar) _last;
@@ -25,6 +26,7 @@ public sealed class TrayIcon : IDisposable
     public event Action? OpenRequested;
     public event Action? ExitRequested;
     public event Action<bool>? StartupToggled;
+    public event Action? UpdateRequested;
 
     public TrayIcon()
     {
@@ -35,15 +37,21 @@ public sealed class TrayIcon : IDisposable
         _startup = new ToolStripMenuItem("") { CheckOnClick = true };
         _startup.CheckedChanged += (_, _) => StartupToggled?.Invoke(_startup.Checked);
         _exit = new ToolStripMenuItem("", null, (_, _) => ExitRequested?.Invoke());
+        _update = new ToolStripMenuItem("", null, (_, _) => UpdateRequested?.Invoke())
+        {
+            Visible = false,
+            ForeColor = Brand,
+        };
         menu.Items.AddRange(new ToolStripItem[]
         {
-            _show, _open, new ToolStripSeparator(), _startup, new ToolStripSeparator(), _exit,
+            _update, _updateSep, _show, _open, new ToolStripSeparator(), _startup, new ToolStripSeparator(), _exit,
         });
         SetMenuTexts();
         Loc.I.PropertyChanged += OnLanguageChanged;
 
         _icon = new NotifyIcon { ContextMenuStrip = menu, Text = "PadPeek" };
         _icon.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) ShowPopupRequested?.Invoke(); };
+        _icon.BalloonTipClicked += (_, _) => OpenRequested?.Invoke();
         _icon.MouseDoubleClick += (_, e) => { if (e.Button == MouseButtons.Left) OpenRequested?.Invoke(); };
         Update(null, false, false, Loc.T("tray.noController"));
         _icon.Visible = true;
@@ -59,6 +67,17 @@ public sealed class TrayIcon : IDisposable
     }
 
     private void OnLanguageChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => SetMenuTexts();
+
+    /// <summary>Shows (text) or hides (null) the "Update to X…" item at the top of the menu.</summary>
+    public void SetUpdateItem(string? text)
+    {
+        _update.Text = text ?? "";
+        _update.Visible = _updateSep.Visible = text is not null;
+    }
+
+    /// <summary>Windows notification; clicking it opens the main window.</summary>
+    public void ShowBalloon(string title, string text) =>
+        _icon.ShowBalloonTip(8000, title, text, ToolTipIcon.Info);
 
     public void SetStartupChecked(bool value)
     {

@@ -19,7 +19,7 @@ Press the **PS** button and a status card slides into the corner of your screen.
 PadPeek is a small tray app that does for **DualSense**, **DualSense Edge** and **DualShock 4** what the
 AirPods card does on a phone: a glance at the battery without leaving your game. Behind the popup there's a
 full dashboard with play-time statistics, a live input tester, a drift check and an experimental stick
-calibration. No drivers, no account, nothing sent anywhere.
+calibration. No drivers, no account, no telemetry.
 
 ## Highlights
 
@@ -29,6 +29,7 @@ calibration. No drivers, no account, nothing sent anywhere.
 - **Works over USB and Bluetooth**, notices disconnects within seconds, can turn idle Bluetooth pads off.
 - **Stick analysis and calibration**: measure drift and circularity, recalibrate, all behind clear risk warnings.
 - **8 languages**, switchable on the fly.
+- **One-click updates**: when a new release is out, PadPeek tells you and installs it in a few seconds.
 
 ## A closer look
 
@@ -86,9 +87,15 @@ calibration. No drivers, no account, nothing sent anywhere.
 
 **Requirements:** Windows 10 or 11 (x64). The installer is self-contained, so no .NET runtime is needed.
 
-Prebuilt installers will be published on the [Releases](https://github.com/Yurcek/PadPeek/releases) page.
-Until then, building one takes a single command (needs the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
-and [Inno Setup 6](https://jrsoftware.org/isinfo.php)):
+Download `PadPeek-Setup-<version>.exe` from the [latest release](https://github.com/Yurcek/PadPeek/releases/latest)
+and run it. It installs per user, without administrator rights, to `%LocalAppData%\Programs\PadPeek`, in the same
+8 languages as the app. *Start PadPeek with Windows* is checked by default and can be changed later in Settings.
+
+From then on PadPeek keeps itself up to date: a banner offers each new version, and **Update now** downloads it,
+checks it and restarts into it, keeping your settings and statistics.
+
+To build the installer yourself you need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+and [Inno Setup 6](https://jrsoftware.org/isinfo.php):
 
 ```powershell
 winget install JRSoftware.InnoSetup
@@ -98,9 +105,7 @@ winget install JRSoftware.InnoSetup
 .\installer\build.ps1
 ```
 
-This creates `publish\installer\PadPeek-Setup-<version>.exe`. It installs per user, without administrator
-rights, to `%LocalAppData%\Programs\PadPeek`, in the same 8 languages as the app. *Start PadPeek with Windows*
-is checked by default and can be changed later in Settings.
+This creates `publish\installer\PadPeek-Setup-<version>.exe`.
 
 ## Languages
 
@@ -122,6 +127,8 @@ No C# needed.
 - **Calibration** is experimental and works over USB only, on genuine controllers. It can't fix a worn-out stick:
   when the analysis says *likely faulty*, the controller needs a repair. Read the warnings in the app before the
   permanent save.
+- **Updates**: the only connection PadPeek makes is a check of this repository's latest release on GitHub, at
+  startup and every 6 hours. Nothing about you or your controllers is sent. Turn it off in **Settings → Updates**.
 - **Your data** stays on your PC in `%AppData%\PadPeek` (`settings.json`, `profiles.json`).
 
 ## Build from source
@@ -158,6 +165,17 @@ tools/         check-translations.ps1
 ```
 
 </details>
+
+## Releasing
+
+1. Bump `<Version>` in `src/PadPeek/PadPeek.csproj` (optional: the tag wins in CI).
+2. On GitHub, [draft a new release](https://github.com/Yurcek/PadPeek/releases/new) with a tag named `vX.Y.Z`
+   and publish it.
+3. The [Release workflow](.github/workflows/release.yml) builds the installer and attaches it as
+   `PadPeek-Setup-X.Y.Z.exe` (about 5 minutes). Installed copies offer the update on their next check.
+
+Drafts and pre-releases are ignored by the in-app check. To rebuild the installer of an existing release, run
+the workflow by hand from the Actions tab with its tag.
 
 ## Contributing
 

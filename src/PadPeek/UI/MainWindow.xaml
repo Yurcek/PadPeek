@@ -42,6 +42,7 @@
         <Grid Grid.Column="1" Margin="10,14,0,0">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
@@ -62,7 +63,28 @@
                 </ListBox>
             </DockPanel>
 
-            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,0,28,28">
+            <!-- ============ Update available -->
+            <Border Grid.Row="1" Style="{StaticResource AccentBanner}" Margin="0,0,28,16" MaxWidth="900" HorizontalAlignment="Stretch"
+                    DataContext="{Binding Updates}" Visibility="{Binding ShowBanner, Converter={StaticResource BoolToVis}}">
+                <DockPanel>
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE896;" FontSize="20" Foreground="{StaticResource AccentBrush}"
+                               VerticalAlignment="Top" Margin="0,2,14,0" />
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
+                        <Button Style="{StaticResource LinkButton}" Content="{l:Tr update.whatsNew}" Command="{Binding NotesCommand}"
+                                VerticalAlignment="Center" Margin="0,0,14,0" />
+                        <Button Style="{StaticResource SubtleButton}" Content="{l:Tr update.later}" Command="{Binding LaterCommand}" Margin="0,0,8,0" />
+                        <Button Style="{StaticResource AccentButton}" Content="{l:Tr update.installNow}" Command="{Binding InstallCommand}" />
+                    </StackPanel>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding BannerTitle}" FontWeight="SemiBold" FontSize="14" />
+                        <TextBlock Style="{StaticResource Caption}" Text="{Binding BannerBody}" TextWrapping="Wrap" Margin="0,3,0,0" />
+                        <ProgressBar Style="{StaticResource Meter}" Value="{Binding Progress, Mode=OneWay}" Margin="0,8,0,0"
+                                     Visibility="{Binding IsDownloading, Converter={StaticResource BoolToVis}}" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Padding="0,0,28,28">
                 <Grid>
                     <!-- ============ Empty state -->
                     <StackPanel x:Name="EmptyState" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,60,0,0">
@@ -503,7 +525,7 @@
                                     <Button Style="{StaticResource SubtleButton}" Content="{Binding Calib.RangeButtonText}" Margin="0,0,10,8" Command="{Binding Calib.RangeCommand}" />
                                     <Button Style="{StaticResource SubtleButton}" Content="{l:Tr calib.undo}" Margin="0,0,0,8" Command="{Binding Calib.RebootCommand}" />
                                 </WrapPanel>
-                                <ProgressBar Style="{StaticResource Meter}" Value="{Binding Calib.Progress, Mode=OneWay}" Margin="0,4,0,8"
+                                <ProgressBar Style="{StaticResource Meter}" Maximum="100" Value="{Binding Calib.Progress, Mode=OneWay}" Margin="0,4,0,8"
                                              Visibility="{Binding Calib.IsBusy, Converter={StaticResource BoolToVis}}" />
                                 <TextBlock Text="{Binding Calib.Status}" TextWrapping="Wrap" FontSize="13"
                                            Visibility="{Binding Calib.Status, Converter={StaticResource StringToVis}}">
@@ -720,6 +742,31 @@
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock Text="{l:Tr settings.data}" FontSize="14" />
                                     <TextBlock Style="{StaticResource Caption}" Text="{l:Tr settings.dataHint}" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                        <TextBlock Style="{StaticResource GroupTitle}" Text="{l:Tr update.groupTitle}" />
+                        <Border Style="{StaticResource SettingRow}">
+                            <DockPanel>
+                                <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding Settings.AutoCheckUpdates}" />
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE895;" Margin="0,0,16,0" />
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{l:Tr update.autoCheck}" FontSize="14" />
+                                    <TextBlock Style="{StaticResource Caption}" Text="{l:Tr update.autoCheckHint}" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                        <Border Style="{StaticResource SettingRow}" DataContext="{Binding Updates}">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button Style="{StaticResource AccentButton}" Content="{l:Tr update.installNow}" Command="{Binding InstallCommand}" Margin="0,0,10,0"
+                                            Visibility="{Binding IsAvailable, Converter={StaticResource BoolToVis}}" />
+                                    <Button Style="{StaticResource SubtleButton}" Content="{l:Tr update.checkNow}" Command="{Binding CheckCommand}" />
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE946;" Margin="0,0,16,0" />
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding CurrentVersionText}" FontSize="14" />
+                                    <TextBlock Style="{StaticResource Caption}" Text="{Binding StatusText}" TextWrapping="Wrap" ToolTip="{Binding ErrorDetail}" />
                                 </StackPanel>
                             </DockPanel>
                         </Border>

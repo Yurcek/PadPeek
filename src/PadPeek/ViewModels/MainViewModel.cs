@@ -33,6 +33,7 @@ public sealed class MainViewModel : ObservableObject
     public MainViewModel(AppSettings settings)
     {
         Settings = settings;
+        Updates = new UpdateViewModel(settings);
         Controllers.CollectionChanged += OnControllersChanged;
         OpenDataFolderCommand = new RelayCommand(_ =>
         {
@@ -48,6 +49,7 @@ public sealed class MainViewModel : ObservableObject
     }
 
     public AppSettings Settings { get; }
+    public UpdateViewModel Updates { get; }
     public ObservableCollection<ControllerViewModel> Controllers { get; } = new();
 
     public ControllerViewModel? Selected { get => _selected; set => SetField(ref _selected, value); }
