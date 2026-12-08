@@ -770,6 +770,23 @@
                                 </StackPanel>
                             </DockPanel>
                         </Border>
+                        <TextBlock Style="{StaticResource GroupTitle}" Text="{l:Tr settings.groupSupport}" />
+                        <Border Style="{StaticResource SettingRow}">
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Style="{StaticResource SubtleButton}" VerticalAlignment="Center"
+                                        Command="{Binding DonateCommand}" ToolTip="{x:Static svc:Loc.DonateUrl}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{l:Tr settings.donateButton}" />
+                                        <TextBlock Style="{StaticResource Icon}" Text="&#xE8A7;" FontSize="12" Margin="8,0,0,0" />
+                                    </StackPanel>
+                                </Button>
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xEB52;" Foreground="#FF5E5B" Margin="0,0,16,0" />
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{l:Tr settings.donate}" FontSize="14" />
+                                    <TextBlock Style="{StaticResource Caption}" Text="{l:Tr settings.donateHint}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
                         <TextBlock Style="{StaticResource Caption}" Margin="2,18,0,0" Foreground="{StaticResource TextTertiary}"
                                    Text="{l:Tr settings.disclaimer}" />
                     </StackPanel>

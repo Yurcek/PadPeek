@@ -18,6 +18,7 @@ public sealed record LanguageInfo(string Code, string NativeName);
 public sealed class Loc : INotifyPropertyChanged
 {
     public const string ContributeUrl = "https://github.com/Yurcek/PadPeek/blob/main/TRANSLATING.md";
+    public const string DonateUrl = "https://ko-fi.com/yurcek";
 
     public static readonly IReadOnlyList<LanguageInfo> Languages = new[]
     {

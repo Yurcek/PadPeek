@@ -11,6 +11,7 @@ Press the **PS** button and a status card slides into the corner of your screen.
 [![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
 [![8 languages](https://img.shields.io/badge/languages-8-4C8DFF)](#languages)
 [![MIT license](https://img.shields.io/badge/license-MIT-30D158)](LICENSE)
+[![Support on Ko-fi](https://img.shields.io/badge/Ko--fi-support-FF5E5B?logo=kofi&logoColor=white)](https://ko-fi.com/yurcek)
 
 <img src="docs/images/hero.png" alt="PadPeek main window and the status popup" width="100%" />
 
@@ -186,6 +187,11 @@ tools/         check-translations.ps1
 
 Drafts and pre-releases are ignored by the in-app check. To rebuild the installer of an existing release, run
 the workflow by hand from the Actions tab with its tag.
+
+## Support PadPeek
+
+PadPeek is free, open source and ad-free. If it saves you from a dead controller mid-game, you can
+[buy me a coffee on Ko-fi](https://ko-fi.com/yurcek) ☕. It's entirely optional, and a star on GitHub helps too.
 
 ## Contributing
 

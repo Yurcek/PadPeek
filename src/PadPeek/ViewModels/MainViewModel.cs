@@ -42,6 +42,8 @@ public sealed class MainViewModel : ObservableObject
         });
         ContributeCommand = new RelayCommand(_ =>
             Process.Start(new ProcessStartInfo(Loc.ContributeUrl) { UseShellExecute = true }));
+        DonateCommand = new RelayCommand(_ =>
+            Process.Start(new ProcessStartInfo(Loc.DonateUrl) { UseShellExecute = true }));
         LanguageOptions = new[] { new Option<string>("", () => Loc.T("settings.languageAuto")) }
             .Concat(Loc.Languages.Select(l => new Option<string>(l.Code, () => l.NativeName)))
             .ToList();
@@ -67,6 +69,7 @@ public sealed class MainViewModel : ObservableObject
 
     public ICommand OpenDataFolderCommand { get; }
     public ICommand ContributeCommand { get; }
+    public ICommand DonateCommand { get; }
     public ICommand? TestPopupCommand { get; set; }
     public ICommand? ReconnectCommand { get; set; }
 
