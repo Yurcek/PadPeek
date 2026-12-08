@@ -4,6 +4,7 @@ using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -23,7 +24,17 @@ public sealed record ReleaseInfo(
 public static class UpdateService
 {
     public const string Repo = "Yurcek/PadPeek";
-    private static readonly Regex InstallerName = new(@"^PadPeek-Setup-[\w.\-]+\.exe$", RegexOptions.IgnoreCase);
+    // PadPeek-Setup-1.2.3-x64.exe / -x86 / -arm64 (1.0.0 used an unsuffixed name for x64).
+    private static readonly Regex InstallerName =
+        new(@"^PadPeek-Setup-[\d.]+(?:-(?<arch>x64|x86|arm64))?\.exe$", RegexOptions.IgnoreCase);
+
+    /// <summary>Architecture suffix of the installer this copy must update with.</summary>
+    public static string Arch { get; } = RuntimeInformation.ProcessArchitecture switch
+    {
+        Architecture.Arm64 => "arm64",
+        Architecture.X86 => "x86",
+        _ => "x64",
+    };
 #if DEBUG
     // Debug builds only: point the check at a local copy of a "releases/latest" JSON to test the flow.
     private static readonly string? TestFeed = Environment.GetEnvironmentVariable("PADPEEK_UPDATE_FEED");
@@ -64,11 +75,15 @@ public static class UpdateService
         if (!TryParseVersion(tag, out var version)) return null;
         if (!r.TryGetProperty("assets", out var assets) || assets.ValueKind != JsonValueKind.Array) return null;
 
+        // Only the installer for our own architecture: an x64 build must never update to ARM64 or x86.
         foreach (var a in assets.EnumerateArray())
         {
             string name = Str(a, "name") ?? "";
             string? url = Str(a, "browser_download_url");
-            if (!InstallerName.IsMatch(name) || url is null || Str(a, "state") is { } st && st != "uploaded") continue;
+            var m = InstallerName.Match(name);
+            if (!m.Success || url is null || Str(a, "state") is { } st && st != "uploaded") continue;
+            string arch = m.Groups["arch"].Success ? m.Groups["arch"].Value.ToLowerInvariant() : "x64";
+            if (arch != Arch) continue;
             if (TestFeed is null && !url.StartsWith($"https://github.com/{Repo}/releases/download/", StringComparison.OrdinalIgnoreCase)) continue;
             long size = a.TryGetProperty("size", out var sz) && sz.TryGetInt64(out long l) ? l : 0;
             // GitHub publishes "digest": "sha256:<hex>" for release assets.

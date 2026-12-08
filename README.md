@@ -85,10 +85,20 @@ calibration. No drivers, no account, no telemetry.
 
 ## Install
 
-**Requirements:** Windows 10 or 11 (x64). The installer is self-contained, so no .NET runtime is needed.
+**Requirements:** Windows 10 or 11, on x64, ARM64 or x86. The installer is self-contained, so no .NET runtime is needed.
 
-Download `PadPeek-Setup-<version>.exe` from the [latest release](https://github.com/Yurcek/PadPeek/releases/latest)
-and run it. It installs per user, without administrator rights, to `%LocalAppData%\Programs\PadPeek`, in the same
+Download the installer for your PC from the [latest release](https://github.com/Yurcek/PadPeek/releases/latest)
+and run it:
+
+| Your Windows | File |
+|---|---|
+| 64-bit, Intel or AMD (most PCs) | `PadPeek-Setup-<version>-x64.exe` |
+| ARM (Snapdragon, e.g. Copilot+ PCs) | `PadPeek-Setup-<version>-arm64.exe` |
+| 32-bit | `PadPeek-Setup-<version>-x86.exe` |
+
+Not sure? Take x64: it also runs on ARM PCs. Settings → System → About → *System type* tells you which you have.
+
+It installs per user, without administrator rights, to `%LocalAppData%\Programs\PadPeek`, in the same
 8 languages as the app. *Start PadPeek with Windows* is checked by default and can be changed later in Settings.
 
 From then on PadPeek keeps itself up to date: a banner offers each new version, and **Update now** downloads it,
@@ -105,7 +115,7 @@ winget install JRSoftware.InnoSetup
 .\installer\build.ps1
 ```
 
-This creates `publish\installer\PadPeek-Setup-<version>.exe`.
+This creates `publish\installer\PadPeek-Setup-<version>-x64.exe`. Add `-Arch x64,arm64,x86` for all three.
 
 ## Languages
 
@@ -171,8 +181,8 @@ tools/         check-translations.ps1
 1. Bump `<Version>` in `src/PadPeek/PadPeek.csproj` (optional: the tag wins in CI).
 2. On GitHub, [draft a new release](https://github.com/Yurcek/PadPeek/releases/new) with a tag named `vX.Y.Z`
    and publish it.
-3. The [Release workflow](.github/workflows/release.yml) builds the installer and attaches it as
-   `PadPeek-Setup-X.Y.Z.exe` (about 5 minutes). Installed copies offer the update on their next check.
+3. The [Release workflow](.github/workflows/release.yml) builds the three installers and attaches them as
+   `PadPeek-Setup-X.Y.Z-x64.exe`, `-arm64.exe` and `-x86.exe` (about 5 minutes). Installed copies offer the update on their next check.
 
 Drafts and pre-releases are ignored by the in-app check. To rebuild the installer of an existing release, run
 the workflow by hand from the Actions tab with its tag.

@@ -1,4 +1,5 @@
-# Builds the installer for a GitHub release and attaches it as PadPeek-Setup-X.Y.Z.exe.
+# Builds the installers for a GitHub release and attaches them as PadPeek-Setup-X.Y.Z-<arch>.exe
+# (x64, arm64, x86).
 # Publishing a release tagged vX.Y.Z is all it takes: once the asset is up, installed copies
 # of PadPeek offer the update (see src/PadPeek/Services/UpdateService.cs).
 name: Release
@@ -47,14 +48,16 @@ jobs:
         shell: pwsh
         run: choco install innosetup -y --no-progress
 
-      - name: Build the installer
+      - name: Build the installers
         shell: pwsh
-        run: ./installer/build.ps1 -Version ${{ steps.ver.outputs.version }}
+        run: ./installer/build.ps1 -Version ${{ steps.ver.outputs.version }} -Arch x64, arm64, x86
 
-      - name: Attach it to the release
+      - name: Attach them to the release
         shell: pwsh
         run: |
-          $file = "publish/installer/PadPeek-Setup-${{ steps.ver.outputs.version }}.exe"
-          if (-not (Test-Path $file)) { throw "$file was not built" }
-          (Get-FileHash $file -Algorithm SHA256).Hash.ToLower() + "  " + (Split-Path $file -Leaf)
-          gh release upload $env:TAG $file --clobber --repo $env:GITHUB_REPOSITORY
+          $files = 'x64', 'arm64', 'x86' | ForEach-Object { "publish/installer/PadPeek-Setup-${{ steps.ver.outputs.version }}-$_.exe" }
+          foreach ($f in $files) {
+            if (-not (Test-Path $f)) { throw "$f was not built" }
+            (Get-FileHash $f -Algorithm SHA256).Hash.ToLower() + "  " + (Split-Path $f -Leaf)
+          }
+          gh release upload $env:TAG @files --clobber --repo $env:GITHUB_REPOSITORY

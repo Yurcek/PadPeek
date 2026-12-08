@@ -3,6 +3,9 @@
 #ifndef AppVersion
   #define AppVersion "1.0.0"
 #endif
+#ifndef AppArch
+  #define AppArch "x64"
+#endif
 #define AppName "PadPeek"
 #define AppExe "PadPeek.exe"
 
@@ -17,8 +20,17 @@ PrivilegesRequired=lowest
 DefaultDirName={localappdata}\Programs\{#AppName}
 DisableProgramGroupPage=yes
 DisableDirPage=auto
+; One installer per architecture (build.ps1 -Arch). x64 also runs on ARM64 Windows 11 under emulation;
+; x86 runs everywhere.
+#if AppArch == "arm64"
+ArchitecturesAllowed=arm64
+ArchitecturesInstallIn64BitMode=arm64
+#elif AppArch == "x64"
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
+#elif AppArch != "x86"
+  #error AppArch must be x64, x86 or arm64
+#endif
 MinVersion=10.0
 ; L'istanza in esecuzione viene chiusa dal codice in fondo (PadPeek.exe --exit).
 CloseApplications=yes
@@ -26,7 +38,7 @@ UninstallDisplayIcon={app}\{#AppExe}
 SetupIconFile=..\src\PadPeek\Assets\PadPeek.ico
 UninstallDisplayName={#AppName}
 OutputDir=..\publish\installer
-OutputBaseFilename=PadPeek-Setup-{#AppVersion}
+OutputBaseFilename=PadPeek-Setup-{#AppVersion}-{#AppArch}
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
