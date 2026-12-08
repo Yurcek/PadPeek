@@ -12,19 +12,31 @@ namespace PadPeek.ViewModels;
 
 public sealed record ButtonStat(string Name, long Count, double Fraction);
 
-public sealed record Swatch(string Name, string Hex)
+public sealed class Swatch : ObservableObject
 {
-    public Brush Brush { get; } = new SolidColorBrush((Color)ColorConverter.ConvertFromString(Hex));
+    private readonly string _key;
+
+    public Swatch(string key, string hex)
+    {
+        _key = key;
+        Hex = hex;
+        Brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
+        FollowLanguage();
+    }
+
+    public string Hex { get; }
+    public Brush Brush { get; }
+    public string Name => Loc.T("color." + _key);
 }
 
 public sealed class ControllerViewModel : ObservableObject
 {
     public static readonly IReadOnlyList<Swatch> Swatches = new[]
     {
-        new Swatch("Blu", "#2F6BFF"), new Swatch("Azzurro", "#00C8FF"), new Swatch("Verde", "#20E070"),
-        new Swatch("Giallo", "#FFD000"), new Swatch("Arancione", "#FF7A00"), new Swatch("Rosso", "#FF2030"),
-        new Swatch("Rosa", "#FF40B0"), new Swatch("Viola", "#9040FF"), new Swatch("Bianco", "#FFFFFF"),
-        new Swatch("Spento", "#000000"),
+        new Swatch("blue", "#2F6BFF"), new Swatch("cyan", "#00C8FF"), new Swatch("green", "#20E070"),
+        new Swatch("yellow", "#FFD000"), new Swatch("orange", "#FF7A00"), new Swatch("red", "#FF2030"),
+        new Swatch("pink", "#FF40B0"), new Swatch("purple", "#9040FF"), new Swatch("white", "#FFFFFF"),
+        new Swatch("off", "#000000"),
     };
 
     private static readonly Color DefaultLightbar = Color.FromRgb(0x2F, 0x6B, 0xFF);
@@ -45,6 +57,7 @@ public sealed class ControllerViewModel : ObservableObject
         DisconnectCommand = new RelayCommand(_ => Controller.DisconnectBluetooth(), _ => CanDisconnect);
         Calib = new CalibrationViewModel(controller);
         Refresh();
+        FollowLanguage();
     }
 
     public Controller Controller { get; }
@@ -74,14 +87,14 @@ public sealed class ControllerViewModel : ObservableObject
     }
 
     public string ModelName => Controller.ModelName;
-    public string Subtitle => Profile.Nickname is null ? "Fai clic sul nome per rinominarlo" : Controller.ModelName;
+    public string Subtitle => Profile.Nickname is null ? Loc.T("overview.renameHint") : Controller.ModelName;
     public bool IsDarkBody => Controller.Kind == ControllerKind.DualShock4;
     public bool IsBluetooth => Controller.Connection == ConnectionType.Bluetooth;
     public string ConnectionText => IsBluetooth ? "Bluetooth" : "USB";
     public string ConnectionGlyph => IsBluetooth ? "" : "";
-    public string MacText => Controller.Mac ?? "Non disponibile";
-    public string FirmwareText => Controller.FirmwareVersion ?? "Non disponibile";
-    public string HardwareText => Controller.HardwareVersion ?? "Non disponibile";
+    public string MacText => Controller.Mac ?? Loc.T("common.notAvailable");
+    public string FirmwareText => Controller.FirmwareVersion ?? Loc.T("common.notAvailable");
+    public string HardwareText => Controller.HardwareVersion ?? Loc.T("common.notAvailable");
     public bool CanDisconnect => IsBluetooth && Controller.Mac is not null;
     public bool SupportsPlayerLeds => Controller.SupportsPlayerLeds;
     public Size TouchpadSize
@@ -105,12 +118,12 @@ public sealed class ControllerViewModel : ObservableObject
 
     public string StatusText => State.BatteryStatus switch
     {
-        BatteryStatus.Charging => "In carica",
-        BatteryStatus.Full => "Carica completa",
-        BatteryStatus.Discharging => State.BatteryPercent <= _settings.LowBatteryThreshold ? "Batteria scarica" : "In uso",
-        BatteryStatus.NotCharging => "Carica in pausa (temperatura)",
-        BatteryStatus.Error => "Errore batteria",
-        _ => IsBluetooth && !State.Extended ? "Batteria non disponibile" : "In attesa di dati…",
+        BatteryStatus.Charging => Loc.T("status.charging"),
+        BatteryStatus.Full => Loc.T("status.full"),
+        BatteryStatus.Discharging => State.BatteryPercent <= _settings.LowBatteryThreshold ? Loc.T("status.low") : Loc.T("status.inUse"),
+        BatteryStatus.NotCharging => Loc.T("status.notCharging"),
+        BatteryStatus.Error => Loc.T("status.error"),
+        _ => IsBluetooth && !State.Extended ? Loc.T("status.unavailable") : Loc.T("status.waiting"),
     };
 
     public string RemainingText
@@ -118,10 +131,10 @@ public sealed class ControllerViewModel : ObservableObject
         get
         {
             var est = BatteryEstimator.Estimate(Profile, State);
-            if (est is null) return IsBluetooth && !State.Extended ? "Attiva la modalità Bluetooth estesa" : "";
+            if (est is null) return IsBluetooth && !State.Extended ? Loc.T("remaining.enableExtended") : "";
             return State.BatteryStatus == BatteryStatus.Charging
-                ? "Piena tra ~" + Fmt.Duration(est.Value)
-                : "~" + Fmt.Duration(est.Value) + " rimanenti";
+                ? Loc.T("remaining.fullIn", Fmt.Duration(est.Value))
+                : Loc.T("remaining.left", Fmt.Duration(est.Value));
         }
     }
 
@@ -137,27 +150,28 @@ public sealed class ControllerViewModel : ObservableObject
 
     public string RemainingCaption => State.BatteryStatus switch
     {
-        BatteryStatus.Charging => "alla carica completa",
-        BatteryStatus.Full => "carica completa",
-        _ => "di autonomia stimata",
+        BatteryStatus.Charging => Loc.T("remaining.captionCharging"),
+        BatteryStatus.Full => Loc.T("remaining.captionFull"),
+        _ => Loc.T("remaining.captionEstimate"),
     };
 
     public string SessionText => Fmt.Duration(DateTime.Now - Controller.ConnectedAt);
-    public string SessionLine => "Connesso da " + SessionText;
+    public string SessionLine => Loc.T("session.connectedFor", SessionText);
     public string RateText => Controller.ReportRate > 0 ? Math.Round(Controller.ReportRate) + " Hz" : "—";
-    public string ReportModeText => State.Extended ? "Report completo" : "Report base";
-    public string AudioText => State.HeadphonesPlugged ? "Cuffie collegate" : State.MicPlugged ? "Microfono collegato" : "Jack libero";
+    public string ReportModeText => State.Extended ? Loc.T("report.full") : Loc.T("report.basic");
+    public string AudioText => State.HeadphonesPlugged ? Loc.T("audio.headphones")
+        : State.MicPlugged ? Loc.T("audio.mic") : Loc.T("audio.free");
 
     // ------------------------------------------------------------ stats
 
     public string TotalTimeText => Fmt.Duration(TimeSpan.FromSeconds(Profile.TotalSeconds));
-    public string SessionsText => Profile.Sessions == 1 ? "in 1 sessione" : $"in {Profile.Sessions} sessioni";
+    public string SessionsText => Loc.Plural("stats.sessions", Profile.Sessions);
     public string LongestText => Fmt.Duration(TimeSpan.FromSeconds(Profile.LongestSessionSeconds));
-    public string FirstSeenText => Profile.FirstSeen.ToString("d MMMM yyyy", CultureInfo.CurrentCulture);
-    public string PressesText => Profile.TotalPresses.ToString("N0", CultureInfo.CurrentCulture);
-    public string PressesCaption => "dal " + Profile.FirstSeen.ToString("d MMM", CultureInfo.CurrentCulture);
-    public string DrainText => Profile.DrainPerHour > 0 ? $"{Profile.DrainPerHour:0.#} %/h" : "In apprendimento";
-    public string ChargeText => Profile.ChargePerHour > 0 ? $"{Profile.ChargePerHour:0.#} %/h" : "In apprendimento";
+    public string FirstSeenText => Profile.FirstSeen.ToString(Loc.T("fmt.date"), Loc.I.Culture);
+    public string PressesText => Profile.TotalPresses.ToString("N0", Loc.I.Culture);
+    public string PressesCaption => Loc.T("stats.pressesSince", Profile.FirstSeen.ToString(Loc.T("fmt.dateShort"), Loc.I.Culture));
+    public string DrainText => Profile.DrainPerHour > 0 ? Loc.T("unit.perHour", Profile.DrainPerHour) : Loc.T("common.learning");
+    public string ChargeText => Profile.ChargePerHour > 0 ? Loc.T("unit.perHour", Profile.ChargePerHour) : Loc.T("common.learning");
     public string FullDrainText => Profile.DrainPerHour > 0 ? "~" + Fmt.Duration(TimeSpan.FromHours(100 / Profile.DrainPerHour)) : "—";
 
     public IReadOnlyList<BatterySample> History { get => _history; private set => SetField(ref _history, value); }
@@ -169,17 +183,17 @@ public sealed class ControllerViewModel : ObservableObject
     public double R2Value => State.R2 / 255.0;
     public string L2Text => $"{State.L2 * 100 / 255}%";
     public string R2Text => $"{State.R2 * 100 / 255}%";
-    public string LeftStickText => StickText(State.LX, State.LY);
-    public string RightStickText => StickText(State.RX, State.RY);
-    public string LeftDriftText => DriftText(State.LX, State.LY);
-    public string RightDriftText => DriftText(State.RX, State.RY);
+    public string LeftStickText => Loc.T("input.leftShort") + "  " + StickText(State.LX, State.LY);
+    public string RightStickText => Loc.T("input.rightShort") + "  " + StickText(State.RX, State.RY);
+    public string LeftDriftText => DriftText(Loc.T("input.left"), State.LX, State.LY);
+    public string RightDriftText => DriftText(Loc.T("input.right"), State.RX, State.RY);
     public string TouchText
     {
         get
         {
             var t = new[] { State.Touch1, State.Touch2 }.Where(x => x.Active).ToList();
-            if (!State.Extended) return "Non disponibile in modalità base";
-            return t.Count == 0 ? "Nessun tocco" : string.Join("   ", t.Select(x => $"({x.X}, {x.Y})"));
+            if (!State.Extended) return Loc.T("input.touchBasic");
+            return t.Count == 0 ? Loc.T("input.noTouch") : string.Join("   ", t.Select(x => $"({x.X}, {x.Y})"));
         }
     }
     public string PressedText
@@ -191,17 +205,17 @@ public sealed class ControllerViewModel : ObservableObject
                 .Where(b => State.IsPressed(b))
                 .Select(b => DeviceIds.ButtonName(b, Controller.Kind))
                 .ToList();
-            return names.Count == 0 ? "Nessuno" : string.Join(" · ", names);
+            return names.Count == 0 ? Loc.T("input.none") : string.Join(" · ", names);
         }
     }
 
-    private static string StickText(byte x, byte y) =>
-        $"X {(x - 128) / 128.0:+0.00;-0.00; 0.00}   Y {(128 - y) / 128.0:+0.00;-0.00; 0.00}";
+    private static string StickText(byte x, byte y) => string.Format(CultureInfo.InvariantCulture,
+        "X {0:+0.00;-0.00; 0.00}   Y {1:+0.00;-0.00; 0.00}", (x - 128) / 128.0, (128 - y) / 128.0);
 
-    private static string DriftText(byte x, byte y)
+    private static string DriftText(string side, byte x, byte y)
     {
         double d = Math.Min(100, Math.Sqrt(Math.Pow(x - 127.5, 2) + Math.Pow(y - 127.5, 2)) / 127.5 * 100);
-        return $"Scostamento dal centro {d:0.0}%";
+        return Loc.T("input.driftLine", side, d);
     }
 
     // ------------------------------------------------------------ lights
@@ -306,9 +320,9 @@ public static class Fmt
 {
     public static string Duration(TimeSpan t)
     {
-        if (t.TotalMinutes < 1) return "< 1 min";
-        if (t.TotalHours < 1) return $"{(int)t.TotalMinutes} min";
-        if (t.TotalHours < 100) return $"{(int)t.TotalHours} h {t.Minutes:00} min";
-        return $"{(int)t.TotalHours} h";
+        if (t.TotalMinutes < 1) return Loc.T("dur.lessThanMinute");
+        if (t.TotalHours < 1) return Loc.T("dur.minutes", (int)t.TotalMinutes);
+        if (t.TotalHours < 100) return Loc.T("dur.hoursMinutes", (int)t.TotalHours, t.Minutes);
+        return Loc.T("dur.hours", (int)t.TotalHours);
     }
 }

@@ -1,4 +1,4 @@
-; Installer di PadPeek (Inno Setup 6). Compilalo con installer\build.ps1.
+﻿; Installer di PadPeek (Inno Setup 6). Compilalo con installer\build.ps1.
 
 #ifndef AppVersion
   #define AppVersion "0.1.0"
@@ -30,18 +30,45 @@ OutputBaseFilename=PadPeek-Setup-{#AppVersion}
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
+ShowLanguageDialog=auto
 
 [Languages]
-Name: "it"; MessagesFile: "compiler:Languages\Italian.isl"
+; Setup picks the one matching Windows (ShowLanguageDialog=auto); the app itself follows Windows too.
 Name: "en"; MessagesFile: "compiler:Default.isl"
+Name: "it"; MessagesFile: "compiler:Languages\Italian.isl"
+Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
+Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
+Name: "de"; MessagesFile: "compiler:Languages\German.isl"
+; No official Simplified Chinese file in Inno Setup: ours is layered on English for anything it lacks.
+Name: "zh"; MessagesFile: "compiler:Default.isl,Languages\ChineseSimplified.isl"
+Name: "ja"; MessagesFile: "compiler:Languages\Japanese.isl"
+Name: "ru"; MessagesFile: "compiler:Languages\Russian.isl"
 
 [CustomMessages]
-it.StartupTask=Avvia PadPeek all'avvio di Windows (nell'area di notifica)
 en.StartupTask=Start PadPeek with Windows (in the notification area)
-it.OptionsGroup=Opzioni:
+it.StartupTask=Avvia PadPeek all'avvio di Windows (nell'area di notifica)
+fr.StartupTask=Lancer PadPeek avec Windows (dans la zone de notification)
+es.StartupTask=Iniciar PadPeek con Windows (en el área de notificación)
+de.StartupTask=PadPeek mit Windows starten (im Infobereich)
+zh.StartupTask=开机时启动 PadPeek（在通知区域中）
+ja.StartupTask=Windows の起動時に PadPeek を開始する（通知領域）
+ru.StartupTask=Запускать PadPeek вместе с Windows (в области уведомлений)
 en.OptionsGroup=Options:
-it.CloseFailed=Impossibile chiudere PadPeek. Chiudilo dall'area di notifica e riprova.
+it.OptionsGroup=Opzioni:
+fr.OptionsGroup=Options :
+es.OptionsGroup=Opciones:
+de.OptionsGroup=Optionen:
+zh.OptionsGroup=选项：
+ja.OptionsGroup=オプション：
+ru.OptionsGroup=Параметры:
 en.CloseFailed=Could not close PadPeek. Exit it from the notification area and try again.
+it.CloseFailed=Impossibile chiudere PadPeek. Chiudilo dall'area di notifica e riprova.
+fr.CloseFailed=Impossible de fermer PadPeek. Quittez-le depuis la zone de notification et réessayez.
+es.CloseFailed=No se ha podido cerrar PadPeek. Ciérralo desde el área de notificación e inténtalo de nuevo.
+de.CloseFailed=PadPeek konnte nicht beendet werden. Beenden Sie es über den Infobereich und versuchen Sie es erneut.
+zh.CloseFailed=无法关闭 PadPeek。请从通知区域退出它，然后重试。
+ja.CloseFailed=PadPeek を終了できませんでした。通知領域から終了してから、もう一度お試しください。
+ru.CloseFailed=Не удалось закрыть PadPeek. Закройте его из области уведомлений и повторите попытку.
 
 [Tasks]
 ; Senza il flag "unchecked" la casella è selezionata di default.

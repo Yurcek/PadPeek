@@ -20,6 +20,13 @@ public abstract class ObservableObject : INotifyPropertyChanged
         OnPropertyChanged(name);
         return true;
     }
+
+    /// <summary>Re-reads every bound property when the UI language changes (weak: no leak).</summary>
+    protected void FollowLanguage() =>
+        PropertyChangedEventManager.AddHandler(Services.Loc.I, OnLanguageChanged, string.Empty);
+
+    protected virtual void OnLanguageChanged(object? sender, PropertyChangedEventArgs e) =>
+        OnPropertyChanged(string.Empty);
 }
 
 public sealed class RelayCommand : ICommand

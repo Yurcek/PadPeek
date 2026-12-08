@@ -1,5 +1,6 @@
 using System;
 using System.Threading;
+using PadPeek.Services;
 
 namespace PadPeek.Core;
 
@@ -33,9 +34,9 @@ public sealed class StickCalibrator
     /// <summary>Why this pad can't be calibrated, or null when it can.</summary>
     public static string? Unsupported(Controller c) => c.Kind switch
     {
-        ControllerKind.DualSenseEdge => "Il DualSense Edge usa una procedura diversa e non è supportato.",
+        ControllerKind.DualSenseEdge => Loc.T("calib.req.edge"),
         _ when c.Connection != ConnectionType.Usb =>
-            "La calibrazione funziona solo via cavo USB: collega il controller con un cavo.",
+            Loc.T("calib.req.usbOnly"),
         _ => null,
     };
 
@@ -82,25 +83,25 @@ public sealed class StickCalibrator
     public void CalibrateCenter(Action<int>? progress = null)
     {
         progress?.Invoke(5);
-        Step(new byte[] { 1, 1, 1 }, 0x91010101, 0x920101FF, 0x83010101, "inizio calibrazione centro");
+        Step(new byte[] { 1, 1, 1 }, 0x91010101, 0x920101FF, 0x83010101, "calib.stepName.centerBegin");
         const int samples = 5;
         for (int i = 0; i < samples; i++)
         {
             Thread.Sleep(100);
-            Step(new byte[] { 3, 1, 1 }, 0x91010101, 0x920101FF, 0x83010101, "campionamento centro");
+            Step(new byte[] { 3, 1, 1 }, 0x91010101, 0x920101FF, 0x83010101, "calib.stepName.centerSample");
             progress?.Invoke(10 + 80 * (i + 1) / samples);
         }
-        Step(new byte[] { 2, 1, 1 }, 0x91010102, 0x92010101, 0x83010102, "fine calibrazione centro");
+        Step(new byte[] { 2, 1, 1 }, 0x91010102, 0x92010101, 0x83010102, "calib.stepName.centerEnd");
         progress?.Invoke(100);
     }
 
     /// <summary>Starts range calibration: the user then rotates both sticks along the edge.</summary>
     public void BeginRange() =>
-        Step(new byte[] { 1, 1, 2 }, 0x91010201, 0x920102FF, 0x83010201, "inizio calibrazione corsa");
+        Step(new byte[] { 1, 1, 2 }, 0x91010201, 0x920102FF, 0x83010201, "calib.stepName.rangeBegin");
 
     /// <summary>Ends range calibration and applies it (temporarily while NVS is locked).</summary>
     public void EndRange() =>
-        Step(new byte[] { 2, 1, 2 }, 0x91010202, 0x92010201, 0x83010202, "fine calibrazione corsa");
+        Step(new byte[] { 2, 1, 2 }, 0x91010202, 0x92010201, 0x83010202, "calib.stepName.rangeEnd");
 
     // ------------------------------------------------------------ storage
 
@@ -111,7 +112,7 @@ public sealed class StickCalibrator
         Lock();
         var nv = QueryNv();
         if (nv is not (NvState.Locked or NvState.PendingReboot))
-            throw new CalibrationException("Il controller non ha confermato il salvataggio (stato memoria: " + nv + ").");
+            throw new CalibrationException(Loc.T("calib.err.notSaved", nv));
     }
 
     /// <summary>Reboots the pad: drops a temporary calibration. It disconnects and reconnects on its own.</summary>
@@ -126,7 +127,7 @@ public sealed class StickCalibrator
         bool ok = _ds4
             ? _c.SendFeatureReport(0xA0, new byte[] { 10, 1, 0 })
             : _c.SendFeatureReport(0x80, new byte[] { 3, 1 }) && _c.GetFeatureReport(0x81) is not null;
-        if (!ok) throw new CalibrationException("Il controller non ha accettato il blocco della memoria.");
+        if (!ok) throw new CalibrationException(Loc.T("calib.err.lock"));
     }
 
     private void Unlock()
@@ -134,7 +135,7 @@ public sealed class StickCalibrator
         bool ok = _ds4
             ? _c.SendFeatureReport(0xA0, new byte[] { 10, 2, 0x3E, 0x71, 0x7F, 0x89 })
             : _c.SendFeatureReport(0x80, new byte[] { 3, 2, 101, 50, 64, 12 }) && _c.GetFeatureReport(0x81) is not null;
-        if (!ok) throw new CalibrationException("Il controller non ha accettato lo sblocco della memoria.");
+        if (!ok) throw new CalibrationException(Loc.T("calib.err.unlock"));
     }
 
     // ------------------------------------------------------------ plumbing
@@ -143,17 +144,17 @@ public sealed class StickCalibrator
     {
         if (_ds4)
         {
-            if (!_c.SendFeatureReport(0x90, cmd)) throw Fail(what, "comando non inviato");
+            if (!_c.SendFeatureReport(0x90, cmd)) throw Fail(what, Loc.T("calib.err.notSent"));
             Thread.Sleep(200);
             uint a = Read32(0x91), b = Read32(0x92);
-            if (a != ds4Status1 || b != ds4Status2) throw Fail(what, $"risposta {a:X8} {b:X8}");
+            if (a != ds4Status1 || b != ds4Status2) throw Fail(what, Loc.T("calib.err.reply", $"{a:X8} {b:X8}"));
         }
         else
         {
-            if (!_c.SendFeatureReport(0x82, cmd)) throw Fail(what, "comando non inviato");
+            if (!_c.SendFeatureReport(0x82, cmd)) throw Fail(what, Loc.T("calib.err.notSent"));
             Thread.Sleep(50);
             uint a = Read32(0x83);
-            if (a != ds5Status) throw Fail(what, $"risposta {a:X8}");
+            if (a != ds5Status) throw Fail(what, Loc.T("calib.err.reply", $"{a:X8}"));
         }
     }
 
@@ -165,6 +166,6 @@ public sealed class StickCalibrator
 
     private static uint BigEndian(byte[] b, int o) => (uint)(b[o] << 24 | b[o + 1] << 16 | b[o + 2] << 8 | b[o + 3]);
 
-    private static CalibrationException Fail(string what, string detail) =>
-        new($"Il controller non ha confermato il passo \"{what}\" ({detail}). Procedura interrotta.");
+    private static CalibrationException Fail(string whatKey, string detail) =>
+        new(Loc.T("calib.err.step", Loc.T(whatKey), detail));
 }

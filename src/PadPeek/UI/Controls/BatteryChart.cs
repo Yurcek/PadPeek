@@ -27,6 +27,14 @@ public sealed class BatteryChart : FrameworkElement
 
     public int Hours { get => (int)GetValue(HoursProperty); set => SetValue(HoursProperty, value); }
 
+    public BatteryChart()
+    {
+        // Weak subscription: redraw the "no data" caption in the new language.
+        System.ComponentModel.PropertyChangedEventManager.AddHandler(Loc.I, OnLanguageChanged, string.Empty);
+    }
+
+    private void OnLanguageChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => InvalidateVisual();
+
     private static readonly Color Green = Color.FromRgb(0x30, 0xD1, 0x58);
     private static readonly Color Blue = Color.FromRgb(0x4C, 0x8D, 0xFF);
     private static readonly TimeSpan MaxGap = TimeSpan.FromMinutes(25);
@@ -71,7 +79,7 @@ public sealed class BatteryChart : FrameworkElement
 
         if (samples.Count == 0 || samples[^1].Time < from)
         {
-            var ft = new FormattedText("Nessun dato nelle ultime " + Hours + " ore", CultureInfo.CurrentUICulture,
+            var ft = new FormattedText(Loc.Plural("stats.chartEmpty", Hours), CultureInfo.CurrentUICulture,
                 FlowDirection.LeftToRight, typeface, 13, labelBrush, dpi);
             dc.DrawText(ft, new Point(left + (w - ft.Width) / 2, top + (h - ft.Height) / 2));
             return;

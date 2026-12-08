@@ -74,7 +74,7 @@ public sealed class Controller : IDisposable
     public void Start()
     {
         if (!_device.TryOpen(out var stream))
-            throw new IOException("Impossibile aprire il dispositivo HID.");
+            throw new IOException("Could not open the HID device.");
         _stream = stream;
         // A powered-off BT pad leaves its HID node in place and reads just block, so read
         // with a timeout and check the link whenever the pad goes quiet.
@@ -468,5 +468,5 @@ public sealed class Controller : IDisposable
 /// <summary>The HID node exists but the Bluetooth pad behind it is not connected.</summary>
 public sealed class LinkDownException : IOException
 {
-    public LinkDownException() : base("Il controller Bluetooth non è collegato.") { }
+    public LinkDownException() : base("The Bluetooth controller is not connected.") { }
 }

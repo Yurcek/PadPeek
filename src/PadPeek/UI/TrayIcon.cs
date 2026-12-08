@@ -4,6 +4,7 @@ using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Microsoft.Win32;
+using PadPeek.Services;
 
 namespace PadPeek.UI;
 
@@ -15,7 +16,7 @@ public sealed class TrayIcon : IDisposable
     private static readonly Color Brand = Color.FromArgb(0x4C, 0x8D, 0xFF);
 
     private readonly NotifyIcon _icon;
-    private readonly ToolStripMenuItem _startup;
+    private readonly ToolStripMenuItem _startup, _show, _open, _exit;
     private IntPtr _hIcon;
     private string _lastKey = "";
     private (int? Percent, bool Charging, bool Connected, bool ShowBar) _last;
@@ -28,23 +29,36 @@ public sealed class TrayIcon : IDisposable
     public TrayIcon()
     {
         var menu = new ContextMenuStrip { ShowImageMargin = false };
-        menu.Items.Add("Mostra stato", null, (_, _) => ShowPopupRequested?.Invoke());
-        menu.Items.Add("Apri PadPeek", null, (_, _) => OpenRequested?.Invoke());
-        menu.Items.Add(new ToolStripSeparator());
-        _startup = new ToolStripMenuItem("Avvia con Windows") { CheckOnClick = true };
+        _show = new ToolStripMenuItem("", null, (_, _) => ShowPopupRequested?.Invoke());
+        _open = new ToolStripMenuItem("", null, (_, _) => OpenRequested?.Invoke());
+        _open.Font = new Font(menu.Font, System.Drawing.FontStyle.Bold);
+        _startup = new ToolStripMenuItem("") { CheckOnClick = true };
         _startup.CheckedChanged += (_, _) => StartupToggled?.Invoke(_startup.Checked);
-        menu.Items.Add(_startup);
-        menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Esci", null, (_, _) => ExitRequested?.Invoke());
-        ((ToolStripMenuItem)menu.Items[1]).Font = new Font(menu.Font, System.Drawing.FontStyle.Bold);
+        _exit = new ToolStripMenuItem("", null, (_, _) => ExitRequested?.Invoke());
+        menu.Items.AddRange(new ToolStripItem[]
+        {
+            _show, _open, new ToolStripSeparator(), _startup, new ToolStripSeparator(), _exit,
+        });
+        SetMenuTexts();
+        Loc.I.PropertyChanged += OnLanguageChanged;
 
         _icon = new NotifyIcon { ContextMenuStrip = menu, Text = "PadPeek" };
         _icon.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) ShowPopupRequested?.Invoke(); };
         _icon.MouseDoubleClick += (_, e) => { if (e.Button == MouseButtons.Left) OpenRequested?.Invoke(); };
-        Update(null, false, false, "PadPeek — nessun controller");
+        Update(null, false, false, Loc.T("tray.noController"));
         _icon.Visible = true;
         SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
     }
+
+    private void SetMenuTexts()
+    {
+        _show.Text = Loc.T("tray.showStatus");
+        _open.Text = Loc.T("tray.open");
+        _startup.Text = Loc.T("tray.startup");
+        _exit.Text = Loc.T("tray.exit");
+    }
+
+    private void OnLanguageChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => SetMenuTexts();
 
     public void SetStartupChecked(bool value)
     {
@@ -148,6 +162,7 @@ public sealed class TrayIcon : IDisposable
     public void Dispose()
     {
         SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
+        Loc.I.PropertyChanged -= OnLanguageChanged;
         _icon.Visible = false;
         _icon.Dispose();
         if (_hIcon != IntPtr.Zero) DestroyIcon(_hIcon);

@@ -1,14 +1,30 @@
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Diagnostics;
+using System.Linq;
 using System.Reflection;
 using System.Windows.Input;
 using PadPeek.Services;
 
 namespace PadPeek.ViewModels;
 
-public sealed record Option<T>(T Value, string Label);
+/// <summary>A combo-box entry whose label follows the UI language.</summary>
+public sealed class Option<T> : ObservableObject
+{
+    private readonly Func<string> _label;
+
+    public Option(T value, Func<string> label)
+    {
+        Value = value;
+        _label = label;
+        FollowLanguage();
+    }
+
+    public T Value { get; }
+    public string Label => _label();
+}
 
 public sealed class MainViewModel : ObservableObject
 {
@@ -23,6 +39,12 @@ public sealed class MainViewModel : ObservableObject
             System.IO.Directory.CreateDirectory(Storage.Folder);
             Process.Start(new ProcessStartInfo("explorer.exe", Storage.Folder) { UseShellExecute = true });
         });
+        ContributeCommand = new RelayCommand(_ =>
+            Process.Start(new ProcessStartInfo(Loc.ContributeUrl) { UseShellExecute = true }));
+        LanguageOptions = new[] { new Option<string>("", () => Loc.T("settings.languageAuto")) }
+            .Concat(Loc.Languages.Select(l => new Option<string>(l.Code, () => l.NativeName)))
+            .ToList();
+        FollowLanguage();
     }
 
     public AppSettings Settings { get; }
@@ -42,43 +64,46 @@ public sealed class MainViewModel : ObservableObject
     }
 
     public ICommand OpenDataFolderCommand { get; }
+    public ICommand ContributeCommand { get; }
     public ICommand? TestPopupCommand { get; set; }
     public ICommand? ReconnectCommand { get; set; }
 
-    public string VersionText => "Versione " + (Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "1.0.0");
+    public string VersionText => Loc.T("app.version", Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "1.0.0");
+
+    public IReadOnlyList<Option<string>> LanguageOptions { get; }
 
     public IReadOnlyList<Option<PsTrigger>> PsTriggerOptions { get; } = new[]
     {
-        new Option<PsTrigger>(PsTrigger.SinglePress, "Pressione singola"),
-        new Option<PsTrigger>(PsTrigger.DoublePress, "Doppia pressione"),
-        new Option<PsTrigger>(PsTrigger.Hold, "Tieni premuto (0,6 s)"),
+        new Option<PsTrigger>(PsTrigger.SinglePress, () => Loc.T("opt.ps.single")),
+        new Option<PsTrigger>(PsTrigger.DoublePress, () => Loc.T("opt.ps.double")),
+        new Option<PsTrigger>(PsTrigger.Hold, () => Loc.T("opt.ps.hold")),
     };
 
     public IReadOnlyList<Option<PopupCorner>> CornerOptions { get; } = new[]
     {
-        new Option<PopupCorner>(PopupCorner.BottomRight, "In basso a destra"),
-        new Option<PopupCorner>(PopupCorner.BottomCenter, "In basso al centro"),
-        new Option<PopupCorner>(PopupCorner.BottomLeft, "In basso a sinistra"),
-        new Option<PopupCorner>(PopupCorner.TopRight, "In alto a destra"),
-        new Option<PopupCorner>(PopupCorner.TopLeft, "In alto a sinistra"),
+        new Option<PopupCorner>(PopupCorner.BottomRight, () => Loc.T("opt.corner.bottomRight")),
+        new Option<PopupCorner>(PopupCorner.BottomCenter, () => Loc.T("opt.corner.bottomCenter")),
+        new Option<PopupCorner>(PopupCorner.BottomLeft, () => Loc.T("opt.corner.bottomLeft")),
+        new Option<PopupCorner>(PopupCorner.TopRight, () => Loc.T("opt.corner.topRight")),
+        new Option<PopupCorner>(PopupCorner.TopLeft, () => Loc.T("opt.corner.topLeft")),
     };
 
     public IReadOnlyList<Option<int>> DurationOptions { get; } = new[]
     {
-        new Option<int>(3, "3 secondi"), new Option<int>(5, "5 secondi"),
-        new Option<int>(8, "8 secondi"), new Option<int>(12, "12 secondi"),
+        new Option<int>(3, () => Loc.Plural("opt.seconds", 3)), new Option<int>(5, () => Loc.Plural("opt.seconds", 5)),
+        new Option<int>(8, () => Loc.Plural("opt.seconds", 8)), new Option<int>(12, () => Loc.Plural("opt.seconds", 12)),
     };
 
     public IReadOnlyList<Option<int>> ThresholdOptions { get; } = new[]
     {
-        new Option<int>(10, "10%"), new Option<int>(15, "15%"), new Option<int>(20, "20%"),
-        new Option<int>(30, "30%"),
+        new Option<int>(10, () => Loc.T("opt.percent", 10)), new Option<int>(15, () => Loc.T("opt.percent", 15)), new Option<int>(20, () => Loc.T("opt.percent", 20)),
+        new Option<int>(30, () => Loc.T("opt.percent", 30)),
     };
 
     public IReadOnlyList<Option<int>> AutoOffOptions { get; } = new[]
     {
-        new Option<int>(0, "Mai"), new Option<int>(5, "Dopo 5 minuti"), new Option<int>(10, "Dopo 10 minuti"),
-        new Option<int>(15, "Dopo 15 minuti"), new Option<int>(30, "Dopo 30 minuti"), new Option<int>(60, "Dopo 1 ora"),
+        new Option<int>(0, () => Loc.T("opt.never")), new Option<int>(5, () => Loc.Plural("opt.afterMinutes", 5)), new Option<int>(10, () => Loc.Plural("opt.afterMinutes", 10)),
+        new Option<int>(15, () => Loc.Plural("opt.afterMinutes", 15)), new Option<int>(30, () => Loc.Plural("opt.afterMinutes", 30)), new Option<int>(60, () => Loc.Plural("opt.afterHours", 1)),
     };
 
     private void OnControllersChanged(object? sender, NotifyCollectionChangedEventArgs e)

@@ -84,10 +84,11 @@ public partial class App : Application
 
         _settings = Storage.Load<AppSettings>("settings.json");
         _profiles = Storage.Load<ProfileStore>("profiles.json");
+        Loc.I.Apply(_settings.Language);
 
         _vm = new MainViewModel(_settings)
         {
-            TestPopupCommand = new RelayCommand(_ => _popup.ShowPopup(hint: "Anteprima")),
+            TestPopupCommand = new RelayCommand(_ => _popup.ShowPopup(hint: Loc.T("popup.preview"))),
             ReconnectCommand = new RelayCommand(_ => Task.Run(() => _manager?.Reconnect())),
         };
 
@@ -278,7 +279,7 @@ public partial class App : Application
             return;
         }
         if (!_settings.LowBatteryAlert || pct > _settings.LowBatteryThreshold || !_lowBatteryWarned.Add(id)) return;
-        _popup.ShowPopup($"{vm.Name}: batteria al {pct}%. Collega il cavo per ricaricarlo.");
+        _popup.ShowPopup(Loc.T("popup.lowBattery", vm.Name, pct));
     }
 
     private void CheckAutoOff(ControllerViewModel vm)
@@ -298,7 +299,7 @@ public partial class App : Application
         var list = _vm.Controllers.ToList();
         if (list.Count == 0)
         {
-            _tray.Update(null, false, false, "PadPeek — nessun controller");
+            _tray.Update(null, false, false, Loc.T("tray.noController"));
             return;
         }
 
@@ -310,13 +311,12 @@ public partial class App : Application
         {
             var st = v.Controller.State;
             string b = st.BatteryPercent is int p ? p + "%" : "—";
-            string extra = st.BatteryStatus switch
+            return st.BatteryStatus switch
             {
-                BatteryStatus.Charging => " (in carica)",
-                BatteryStatus.Full => " (carico)",
-                _ => "",
+                BatteryStatus.Charging => Loc.T("tray.lineCharging", v.Name, b),
+                BatteryStatus.Full => Loc.T("tray.lineFull", v.Name, b),
+                _ => Loc.T("tray.line", v.Name, b),
             };
-            return $"{v.Name}: {b}{extra}";
         }));
         var ls = lowest?.Controller.State;
         _tray.Update(ls?.BatteryPercent, ls?.BatteryStatus is BatteryStatus.Charging or BatteryStatus.Full,
@@ -334,6 +334,11 @@ public partial class App : Application
             Task.Run(() => _manager?.Reconnect());
         if (e.PropertyName is nameof(AppSettings.TrayShowsBattery) or nameof(AppSettings.LowBatteryThreshold))
             UpdateTray();
+        if (e.PropertyName == nameof(AppSettings.Language))
+        {
+            Loc.I.Apply(_settings.Language);
+            UpdateTray();
+        }
     }
 
     private void ShowMain()

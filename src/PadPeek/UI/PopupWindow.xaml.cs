@@ -29,6 +29,7 @@ public partial class PopupWindow : Window
     {
         _settings = settings;
         InitializeComponent();
+        LanguageFollower.Attach(this);
         _hideTimer.Tick += (_, _) => HidePopup();
         MouseEnter += (_, _) => _hideTimer.Stop();
         MouseLeave += (_, _) => RestartTimer(2);
@@ -126,9 +127,9 @@ public partial class PopupWindow : Window
 
     private string HintForTrigger() => _settings.PsTrigger switch
     {
-        PsTrigger.DoublePress => "Doppio PS per mostrare",
-        PsTrigger.Hold => "Tieni premuto PS per mostrare",
-        _ => "Premi PS per mostrare",
+        PsTrigger.DoublePress => Loc.T("popup.hint.double"),
+        PsTrigger.Hold => Loc.T("popup.hint.hold"),
+        _ => Loc.T("popup.hint.single"),
     };
 
     private void Close_Click(object sender, RoutedEventArgs e) => HidePopup();

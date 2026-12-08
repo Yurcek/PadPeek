@@ -4,13 +4,14 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
+using PadPeek.Services;
 using PadPeek.ViewModels;
 
 namespace PadPeek.UI;
 
 public partial class MainWindow : Window
 {
-    private static readonly string[] Titles = { "Panoramica", "Statistiche", "Test input", "Calibrazione", "Impostazioni" };
+    private static readonly string[] Titles = { "nav.overview", "nav.stats", "nav.input", "nav.calibration", "nav.settings" };
     private const int SettingsPage = 4;
 
     private readonly MainViewModel _vm;
@@ -21,6 +22,8 @@ public partial class MainWindow : Window
         _vm = vm;
         DataContext = vm;
         InitializeComponent();
+        LanguageFollower.Attach(this);
+        Loc.I.PropertyChanged += (_, _) => UpdatePages();
         _liveTimer.Tick += (_, _) => _vm.Selected?.RefreshLive();
         vm.PropertyChanged += (_, e) =>
         {
@@ -45,7 +48,7 @@ public partial class MainWindow : Window
         if (PageOverview is null) return;
         int page = Math.Max(Nav.SelectedIndex, 0);
         bool has = _vm.HasControllers;
-        PageTitle.Text = Titles[page];
+        PageTitle.Text = Loc.T(Titles[page]);
 
         PageOverview.Visibility = page == 0 && has ? Visibility.Visible : Visibility.Collapsed;
         PageStats.Visibility = page == 1 && has ? Visibility.Visible : Visibility.Collapsed;

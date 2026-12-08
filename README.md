@@ -1,95 +1,176 @@
+<div align="center">
+
+<img src="design/logo/exports/icon/icon-256.png" width="112" alt="PadPeek icon" />
+
 # PadPeek
 
-Popup di stato e statistiche per i controller PlayStation su Windows, nello stile di WPods per le AirPods.
-Premi il tasto **PS** e nell'angolo dello schermo compare un riquadro con batteria, connessione e tempo rimanente.
+**Battery, stats and stick health for PlayStation controllers on Windows.**<br/>
+Press the **PS** button and a status card slides into the corner of your screen.
 
-Controller supportati: **DualSense**, **DualSense Edge**, **DualShock 4** (v1 e v2), via USB o Bluetooth.
+[![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows11&logoColor=white)](#install)
+[![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
+[![8 languages](https://img.shields.io/badge/languages-8-4C8DFF)](#languages)
+[![MIT license](https://img.shields.io/badge/license-MIT-30D158)](LICENSE)
 
-## Funzionalità
+<img src="docs/images/hero.png" alt="PadPeek main window and the status popup" width="100%" />
 
-**Popup**
-- Si apre premendo PS (pressione singola, doppia o prolungata, a scelta), quando un controller si connette e quando la batteria è scarica
-- Non ruba il focus al gioco; si chiude da solo, resta aperto finché il mouse ci passa sopra, si chiude con Esc
-- Posizione configurabile (angoli o in basso al centro)
+</div>
 
-**Panoramica**
-- Batteria con anello colorato, stato di carica e stima del tempo rimanente o del tempo alla carica completa
-- Connessione (USB/Bluetooth), frequenza dei report, jack audio, MAC, firmware e versione hardware
-- Nome personalizzato per ogni controller
-- Colore della lightbar e indicatore giocatore (DualSense), con opzione per riapplicarli a ogni connessione
-- Spegnimento del controller Bluetooth con un clic
+PadPeek is a small tray app that does for **DualSense**, **DualSense Edge** and **DualShock 4** what the
+AirPods card does on a phone: a glance at the battery without leaving your game. Behind the popup there's a
+full dashboard with play-time statistics, a live input tester, a drift check and an experimental stick
+calibration. No drivers, no account, nothing sent anywhere.
 
-**Statistiche**
-- Sessione corrente, tempo di gioco totale, numero di sessioni, sessione più lunga
-- Grafico del livello batteria nelle ultime 24 ore
-- Consumo medio e velocità di ricarica, appresi dall'uso reale
-- Tasti più usati e conteggio totale delle pressioni
+## Highlights
 
-**Test input**
-- Controller disegnato dal vivo: tasti, levette, grilletti e tocchi sul touchpad
-- Posizione delle levette e controllo del drift, pressione dei grilletti, frequenza dei report
+- **PS-button popup** that never steals focus from your game: single press, double press or hold, your choice.
+- **Real battery estimates**, learned from how *your* controller drains and charges, not a guess.
+- **Tray icon with a status light**: amber below 40%, red below 20%, green while charging.
+- **Works over USB and Bluetooth**, notices disconnects within seconds, can turn idle Bluetooth pads off.
+- **Stick analysis and calibration**: measure drift and circularity, recalibrate, all behind clear risk warnings.
+- **8 languages**, switchable on the fly.
 
-**Impostazioni**
-- Modalità Bluetooth estesa (necessaria per leggere la batteria via Bluetooth)
-- Spegnimento automatico dei controller Bluetooth inattivi
-- Livello batteria disegnato nell'icona dell'area di notifica
-- Avvio con Windows (ridotto nell'area di notifica)
+## A closer look
 
-## Requisiti
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/overview.png" alt="Overview page" />
+      <p><b>Overview</b><br/>Battery ring with time left or time to full, connection, report rate, audio jack,
+      firmware. Rename each controller, pick the light bar color and the player LEDs.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/stats.png" alt="Statistics page" />
+      <p><b>Statistics</b><br/>Current session, total play time, longest session, a 24-hour battery chart,
+      average drain and charging speed, and the buttons you press the most.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/input.png" alt="Input test page" />
+      <p><b>Input test</b><br/>A live drawing of the controller: buttons, sticks, triggers and touchpad
+      fingers, plus a drift readout for each stick.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/images/calibration.png" alt="Calibration page" />
+      <p><b>Calibration</b><br/>Three steps with increasing risk, each clearly labelled: a read-only
+      analysis, a temporary calibration undone by a restart, and an opt-in permanent save.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/images/settings.png" alt="Settings page" />
+      <p><b>Settings</b><br/>Language, popup gesture, position and duration, low-battery alerts,
+      extended Bluetooth mode, auto power-off, start with Windows.</p>
+    </td>
+    <td width="50%" valign="top" align="center">
+      <br/><br/>
+      <img src="docs/images/popup.png" alt="Status popup" width="85%" />
+      <p align="left"><b>The popup</b><br/>Shows up on the PS button, when a controller connects or when
+      the battery runs low. Stays while your mouse is over it, closes with <kbd>Esc</kbd>.</p>
+    </td>
+  </tr>
+</table>
 
-- Windows 10 o 11 (x64)
-- [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (o l'SDK per compilare)
+## Supported controllers
 
-Nessun driver: PadPeek legge il controller come normale dispositivo HID.
+| Controller | USB | Bluetooth | Battery | Light bar | Player LEDs | Calibration |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: |
+| DualSense | ✅ | ✅ | ✅ | ✅ | ✅ | 🧪 USB |
+| DualSense Edge | ✅ | ✅ | ✅ | ✅ | ✅ | — |
+| DualShock 4 (v1, v2) | ✅ | ✅ | ✅ | ✅ | — | 🧪 USB |
 
-## Compilazione
+🧪 experimental
+
+## Install
+
+**Requirements:** Windows 10 or 11 (x64). The installer is self-contained, so no .NET runtime is needed.
+
+Prebuilt installers will be published on the [Releases](https://github.com/Yurcek/PadPeek/releases) page.
+Until then, building one takes a single command (needs the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+and [Inno Setup 6](https://jrsoftware.org/isinfo.php)):
 
 ```powershell
-dotnet build -c Release
+winget install JRSoftware.InnoSetup
 ```
-
-Eseguibile autonomo in un unico file:
-
-```powershell
-dotnet publish src/PadPeek -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o publish
-```
-
-Avvio ridotto nell'area di notifica: `PadPeek.exe --tray`.
-
-### Installer
-
-Serve [Inno Setup 6](https://jrsoftware.org/isinfo.php) (`winget install JRSoftware.InnoSetup`). Poi:
 
 ```powershell
 .\installer\build.ps1
 ```
 
-Crea `publish\installer\PadPeek-Setup-<versione>.exe`. L'installazione è per utente, senza permessi di amministratore, in `%LocalAppData%\Programs\PadPeek`. La casella "Avvia PadPeek all'avvio di Windows" è selezionata di default e si può cambiare in seguito dalle Impostazioni dell'app.
+This creates `publish\installer\PadPeek-Setup-<version>.exe`. It installs per user, without administrator
+rights, to `%LocalAppData%\Programs\PadPeek`, in the same 8 languages as the app. *Start PadPeek with Windows*
+is checked by default and can be changed later in Settings.
 
-## Note
+## Languages
 
-- **Steam**: se Steam Input usa il tasto PS per aprire Big Picture, scegli "Doppia pressione" o "Tieni premuto" come gesto.
-- **Bluetooth**: in modalità base il controller non comunica la batteria. La modalità estesa la attiva, ma alcuni vecchi giochi DirectInput potrebbero non riconoscere il controller finché non lo spegni e riaccendi.
-- **Lightbar**: giochi e Steam possono sovrascrivere colore e LED impostati da PadPeek.
-- La batteria è riportata dal controller a passi del 10%, quindi le stime sono indicative e migliorano con l'uso.
-- Dati e statistiche: `%AppData%\PadPeek` (`settings.json`, `profiles.json`).
+English · Italiano · Français · Español · Deutsch · 简体中文 · 日本語 · Русский
 
-## Struttura
+PadPeek follows the Windows display language, or pick one in **Settings → Language**: it switches instantly.
+
+**Found a mistake or missing your language?** [Report it in two minutes](https://github.com/Yurcek/PadPeek/issues/new?template=translation.yml)
+or fix it yourself: every language is a single JSON file, and [TRANSLATING.md](TRANSLATING.md) explains how.
+No C# needed.
+
+## Good to know
+
+- **Steam**: if Steam Input already uses the PS button for Big Picture, set the gesture to *Double press* or *Hold*.
+- **Bluetooth battery**: in basic mode the controller doesn't report its battery. *Extended Bluetooth mode* turns
+  it on, but a few old DirectInput games may stop seeing the controller until you turn it off and on again.
+- **Light bar**: games and Steam can override the colors and LEDs set by PadPeek.
+- **Battery precision**: controllers report charge in 10% steps, so estimates start rough and improve with use.
+- **Calibration** is experimental and works over USB only, on genuine controllers. It can't fix a worn-out stick:
+  when the analysis says *likely faulty*, the controller needs a repair. Read the warnings in the app before the
+  permanent save.
+- **Your data** stays on your PC in `%AppData%\PadPeek` (`settings.json`, `profiles.json`).
+
+## Build from source
+
+```powershell
+dotnet build -c Release
+```
+
+```powershell
+dotnet run --project src/PadPeek
+```
+
+Run it minimized to the tray with `PadPeek.exe --tray`. A self-contained single file:
+
+```powershell
+dotnet publish src/PadPeek -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o publish
+```
+
+<details>
+<summary><b>Project layout</b></summary>
 
 ```
 src/PadPeek/
-  Core/        lettura HID, parsing dei report, output (lightbar/LED), Bluetooth
-  Services/    impostazioni, profili e statistiche, stima batteria, avvio automatico
-  ViewModels/  stato esposto all'interfaccia
-  UI/          finestra principale, popup, icona di notifica, controlli disegnati
-  Assets/      icona dell'app (PadPeek.ico)
-design/logo/   logo, icone e guida d'uso (generati da build.py)
-installer/     script Inno Setup
+  Core/        HID reading, report parsing, output (light bar, LEDs), Bluetooth, calibration
+  Services/    settings, profiles and stats, battery estimates, startup, localization
+  ViewModels/  state exposed to the UI
+  UI/          main window, popup, tray icon, custom-drawn controls
+  Lang/        one JSON file per language
+  Assets/      app icon
+design/logo/   logo, icons and brand guidelines (generated by build.py)
+docs/images/   README screenshots
+installer/     Inno Setup script and build script
+tools/         check-translations.ps1
 ```
 
-I formati dei report seguono il driver Linux `hid-playstation`.
+</details>
 
-## Licenza
+## Contributing
 
-MIT. PadPeek è un progetto indipendente, non affiliato né approvato da Sony Interactive Entertainment.
-DualSense, DualShock e PlayStation sono marchi dei rispettivi proprietari.
+Bug reports and pull requests are welcome. Translations are the easiest way to help: see
+[TRANSLATING.md](TRANSLATING.md).
+
+## Credits
+
+- Report formats follow the Linux kernel driver [`hid-playstation`](https://github.com/torvalds/linux/blob/master/drivers/hid/hid-playstation.c).
+- The calibration protocol comes from the community project [dualshock-tools](https://github.com/dualshock-tools) (MIT).
+- Inspired by [WPods](https://github.com/FPNDev/wpods).
+
+## License
+
+[MIT](LICENSE). PadPeek is an independent project, not affiliated with or endorsed by Sony Interactive
+Entertainment. DualSense, DualShock and PlayStation are trademarks of their respective owners.

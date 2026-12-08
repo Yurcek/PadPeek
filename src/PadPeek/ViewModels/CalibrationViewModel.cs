@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
 using PadPeek.Core;
+using PadPeek.Services;
 
 namespace PadPeek.ViewModels;
 
@@ -21,7 +22,7 @@ public sealed class CalibrationViewModel : ObservableObject
     private NvState _nv = NvState.Unknown;
     private bool _busy, _rangeActive, _tempDone, _risksAccepted, _sweepActive;
     private int _progress;
-    private string _status = "";
+    private Func<string> _status = () => "";
     private bool _statusIsError;
     private double[]? _leftProfile, _rightProfile;
     private bool _hasRest, _hasSweep;
@@ -38,6 +39,7 @@ public sealed class CalibrationViewModel : ObservableObject
         RebootCommand = new RelayCommand(_ => Reboot(), _ => CanCalibrate && !_busy && !_rangeActive);
         SaveCommand = new RelayCommand(_ => _ = SaveAsync(),
             _ => CanCalibrate && _tempDone && _risksAccepted && !_busy && !_rangeActive && !_sweepActive);
+        FollowLanguage();
     }
 
     public ICommand MeasureRestCommand { get; }
@@ -80,15 +82,14 @@ public sealed class CalibrationViewModel : ObservableObject
         get
         {
             if (StickCalibrator.Unsupported(_c) is string why) return why;
-            if (_probing || !_probed) return "Verifica del controller in corso…";
-            if (!_genuine)
-                return "Il controller non risponde ai comandi di calibrazione come un originale Sony: per sicurezza la calibrazione è disattivata.";
+            if (_probing || !_probed) return Loc.T("calib.req.checking");
+            if (!_genuine) return Loc.T("calib.req.notGenuine");
             return _nv switch
             {
-                NvState.Locked => "Collegato via USB · controller originale · memoria bloccata: le calibrazioni restano temporanee finché non le salvi.",
-                NvState.Unlocked => "Collegato via USB · controller originale · memoria sbloccata.",
-                NvState.PendingReboot => "Il controller chiede un riavvio: scollegalo e ricollegalo, poi riprova.",
-                _ => "Non è stato possibile leggere lo stato della memoria del controller: calibrazione disattivata.",
+                NvState.Locked => Loc.T("calib.req.locked"),
+                NvState.Unlocked => Loc.T("calib.req.unlocked"),
+                NvState.PendingReboot => Loc.T("calib.req.pendingReboot"),
+                _ => Loc.T("calib.req.unknown"),
             };
         }
     }
@@ -98,7 +99,7 @@ public sealed class CalibrationViewModel : ObservableObject
     public double[]? LeftProfile { get => _leftProfile; private set => SetField(ref _leftProfile, value); }
     public double[]? RightProfile { get => _rightProfile; private set => SetField(ref _rightProfile, value); }
 
-    public string SweepButtonText => _sweepActive ? "Termina misura" : "Misura la circolarità";
+    public string SweepButtonText => _sweepActive ? Loc.T("calib.stopMeasure") : Loc.T("calib.measureCircularity");
 
     public string LeftRestText => RestText(_left);
     public string RightRestText => RestText(_right);
@@ -107,9 +108,9 @@ public sealed class CalibrationViewModel : ObservableObject
 
     public string AnalysisHint => _measure switch
     {
-        Measure.Rest => "Non toccare le levette…",
-        Measure.Sweep => $"Ruota lentamente entrambe le levette lungo il bordo. Settori coperti: {Math.Min(_left.FilledBins, _right.FilledBins)}/{StickStats.Bins}.",
-        _ => "Prima misura il centro a levette ferme, poi la circolarità ruotandole fino al bordo.",
+        Measure.Rest => Loc.T("calib.hintRest"),
+        Measure.Sweep => Loc.T("calib.hintSweep", Math.Min(_left.FilledBins, _right.FilledBins), StickStats.Bins),
+        _ => Loc.T("calib.hintIdle"),
     };
 
     public string Recommendation
@@ -119,12 +120,10 @@ public sealed class CalibrationViewModel : ObservableObject
             if (!_hasRest && !_hasSweep) return "";
             double off = Max(_left.OffsetPercent, _right.OffsetPercent);
             double circ = _hasSweep ? Max(_left.CircularityErrorPercent, _right.CircularityErrorPercent) : double.NaN;
-            if (off >= 40)
-                return "Una levetta resta lontana dal centro anche a riposo: è probabile un guasto meccanico o del potenziometro, che la calibrazione non può correggere.";
-            if (off >= 6 || circ >= 12)
-                return "Consigliata la calibrazione: prova prima quella temporanea e ripeti l'analisi.";
-            if (!_hasSweep) return "Centro in buono stato. Misura anche la circolarità per un giudizio completo.";
-            return "Le levette sono in buono stato: non serve calibrare.";
+            if (off >= 40) return Loc.T("calib.recFault");
+            if (off >= 6 || circ >= 12) return Loc.T("calib.recCalibrate");
+            if (!_hasSweep) return Loc.T("calib.recCenterOk");
+            return Loc.T("calib.recGood");
         }
     }
 
@@ -197,19 +196,20 @@ public sealed class CalibrationViewModel : ObservableObject
     private static string RestText(StickStats s)
     {
         double off = s.OffsetPercent, noise = s.NoisePercent;
-        if (double.IsNaN(off)) return "Centro: non misurato";
-        string verdict = off < 3 ? "ottimo" : off < 6 ? "buono" : off < 15 ? "da calibrare" : off < 40 ? "molto fuori centro" : "probabile guasto";
-        return $"Centro: scarto {off:0.0}% · rumore {noise:0.0}% · {verdict}";
+        if (double.IsNaN(off)) return Loc.T("calib.restNone");
+        string verdict = Loc.T("calib.restVerdict." +
+            (off < 3 ? "excellent" : off < 6 ? "good" : off < 15 ? "calibrate" : off < 40 ? "farOff" : "fault"));
+        return Loc.T("calib.restLine", off, noise, verdict);
     }
 
     private static string SweepText(StickStats s)
     {
         int f = s.FilledBins;
-        if (f == 0) return "Circolarità: non misurata";
-        if (f < StickStats.Bins * 0.8) return $"Circolarità: giro incompleto ({f}/{StickStats.Bins}), ruota fino al bordo";
+        if (f == 0) return Loc.T("calib.sweepNone");
+        if (f < StickStats.Bins * 0.8) return Loc.T("calib.sweepIncomplete", f, StickStats.Bins);
         double e = s.CircularityErrorPercent;
-        string verdict = e < 6 ? "ottima" : e < 10 ? "buona" : e < 18 ? "da calibrare" : "scarsa";
-        return $"Circolarità: errore medio {e:0.0}% · {verdict}";
+        string verdict = Loc.T("calib.sweepVerdict." + (e < 6 ? "excellent" : e < 10 ? "good" : e < 18 ? "calibrate" : "poor"));
+        return Loc.T("calib.sweepLine", e, verdict);
     }
 
     private static double Max(double a, double b) =>
@@ -219,24 +219,21 @@ public sealed class CalibrationViewModel : ObservableObject
 
     public bool IsBusy => _busy;
     public int Progress { get => _progress; private set => SetField(ref _progress, value); }
-    public string Status { get => _status; private set => SetField(ref _status, value); }
+    public string Status => _status();
     public bool StatusIsError { get => _statusIsError; private set => SetField(ref _statusIsError, value); }
     public bool TempDone => _tempDone;
-    public string RangeButtonText => _rangeActive ? "Termina calibrazione corsa" : "Calibra la corsa";
+    public string RangeButtonText => _rangeActive ? Loc.T("calib.stopRange") : Loc.T("calib.calibrateRange");
 
     private async Task CalibrateCenterAsync()
     {
-        if (!Confirm("Calibrazione del centro",
-                "Appoggia il controller su un piano, rilascia entrambe le levette e non toccarle per circa 2 secondi.\n\n" +
-                "La calibrazione è temporanea: si annulla spegnendo o riavviando il controller.",
-                MessageBoxImage.Information)) return;
+        if (!Confirm(Loc.T("calib.centerConfirmTitle"), Loc.T("calib.centerConfirmBody"), MessageBoxImage.Information)) return;
 
-        await RunAsync("Calibrazione del centro in corso: non toccare le levette…", () =>
+        await RunAsync("calib.centerRunning", () =>
             _cal.CalibrateCenter(p => Application.Current.Dispatcher.BeginInvoke(() => Progress = p)));
         if (!StatusIsError)
         {
             SetTempDone();
-            Status = "Centro calibrato (temporaneo). Ripeti l'analisi per verificare il risultato.";
+            SetStatus("calib.centerDone");
         }
     }
 
@@ -244,25 +241,25 @@ public sealed class CalibrationViewModel : ObservableObject
     {
         if (!_rangeActive)
         {
-            await RunAsync("Avvio della calibrazione della corsa…", _cal.BeginRange);
+            await RunAsync("calib.rangeStarting", _cal.BeginRange);
             if (StatusIsError) return;
             _rangeActive = true;
             _left.ResetSweep();
             _right.ResetSweep();
             StartSampling(Measure.Sweep);
-            Status = "Ruota lentamente entrambe le levette lungo il bordo per 3 o 4 giri completi, poi premi \"Termina calibrazione corsa\".";
+            SetStatus("calib.rangeRotate");
         }
         else
         {
             StopSampling();
             _rangeActive = false;
-            await RunAsync("Applicazione della calibrazione della corsa…", _cal.EndRange);
+            await RunAsync("calib.rangeApplying", _cal.EndRange);
             if (!StatusIsError)
             {
                 SetTempDone();
                 LeftProfile = RightProfile = null;
                 _hasSweep = false;
-                Status = "Corsa calibrata (temporanea). Ripeti la misura della circolarità per verificare il risultato.";
+                SetStatus("calib.rangeDone");
             }
         }
         OnPropertyChanged(nameof(RangeButtonText));
@@ -271,11 +268,8 @@ public sealed class CalibrationViewModel : ObservableObject
 
     private void Reboot()
     {
-        if (!Confirm("Annulla calibrazione temporanea",
-                "Il controller verrà riavviato: si scollega per un istante e torna con la calibrazione salvata in precedenza.",
-                MessageBoxImage.Question)) return;
-        Status = "Riavvio del controller…";
-        StatusIsError = false;
+        if (!Confirm(Loc.T("calib.undoTitle"), Loc.T("calib.undoBody"), MessageBoxImage.Question)) return;
+        SetStatus("calib.rebooting");
         Task.Run(_cal.Reboot);
     }
 
@@ -290,24 +284,17 @@ public sealed class CalibrationViewModel : ObservableObject
         }
     }
 
-    public string SaveHint => _tempDone
-        ? "La calibrazione temporanea di questa sessione verrà scritta nella memoria del controller."
-        : "Esegui prima una calibrazione temporanea e verificane il risultato con l'analisi.";
+    public string SaveHint => _tempDone ? Loc.T("calib.saveHintReady") : Loc.T("calib.saveHintFirst");
 
     private async Task SaveAsync()
     {
-        if (!Confirm("Salvataggio permanente",
-                "Stai per scrivere la calibrazione nella memoria permanente del controller.\n\n" +
-                "• Usa comandi interni non documentati da Sony: un errore può lasciare il controller con una calibrazione sbagliata o, raramente, inutilizzabile.\n" +
-                "• Non scollegare il cavo durante il salvataggio.\n" +
-                "• L'operazione può far decadere la garanzia e non si annulla riavviando.\n\n" +
-                "Procedere?",
-                MessageBoxImage.Warning, defaultNo: true)) return;
+        if (!Confirm(Loc.T("calib.saveConfirmTitle"), Loc.T("calib.saveConfirmBody"), MessageBoxImage.Warning, defaultNo: true))
+            return;
 
-        await RunAsync("Salvataggio nella memoria del controller: non scollegare il cavo…", _cal.SaveToFlash);
+        await RunAsync("calib.saving", _cal.SaveToFlash);
         if (!StatusIsError)
         {
-            Status = "Calibrazione salvata in modo permanente.";
+            SetStatus("calib.saved");
             _tempDone = false;
             RisksAccepted = false;
             OnPropertyChanged(nameof(SaveHint));
@@ -316,12 +303,19 @@ public sealed class CalibrationViewModel : ObservableObject
 
     // ------------------------------------------------------------ plumbing
 
-    private async Task RunAsync(string message, Action work)
+    /// <summary>Status line by key, so it follows a language change.</summary>
+    private void SetStatus(string key)
+    {
+        _status = () => Loc.T(key);
+        StatusIsError = false;
+        OnPropertyChanged(nameof(Status));
+    }
+
+    private async Task RunAsync(string messageKey, Action work)
     {
         _busy = true;
         Progress = 0;
-        Status = message;
-        StatusIsError = false;
+        SetStatus(messageKey);
         OnPropertyChanged(nameof(IsBusy));
         CommandManager.InvalidateRequerySuggested();
         try
@@ -330,9 +324,11 @@ public sealed class CalibrationViewModel : ObservableObject
         }
         catch (Exception ex)
         {
+            string detail = ex.Message; // CalibrationException text is already translated
+            bool known = ex is CalibrationException;
+            _status = () => (known ? detail : Loc.T("calib.errorComm", detail)) + " " + Loc.T("calib.errorHint");
             StatusIsError = true;
-            Status = (ex is CalibrationException ? ex.Message : "Errore di comunicazione con il controller: " + ex.Message)
-                     + " Se il controller si comporta in modo strano, usa \"Annulla\" per riavviarlo.";
+            OnPropertyChanged(nameof(Status));
         }
         finally
         {

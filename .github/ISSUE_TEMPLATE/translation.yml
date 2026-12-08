@@ -1,0 +1,50 @@
+name: Translation fix or new language
+description: Report a wrong, unclear or missing translation, or offer a new language.
+title: "[Translation] "
+labels: ["translation"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping translate PadPeek! If you prefer to edit the text yourself, see
+        [TRANSLATING.md](https://github.com/Yurcek/PadPeek/blob/main/TRANSLATING.md).
+  - type: dropdown
+    id: language
+    attributes:
+      label: Language
+      options:
+        - English
+        - Italiano
+        - Français
+        - Español
+        - Deutsch
+        - 简体中文 (Simplified Chinese)
+        - 日本語 (Japanese)
+        - Русский (Russian)
+        - A new language (write it below)
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where does it appear?
+      placeholder: "e.g. Settings → Battery, the popup, the tray menu"
+  - type: textarea
+    id: current
+    attributes:
+      label: Current text
+      description: Copy the text as it appears in the app.
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Suggested text
+      description: What it should say, and why if it isn't obvious.
+    validations:
+      required: true
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: Screenshot (optional)
+      description: Drag an image here.

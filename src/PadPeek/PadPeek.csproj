@@ -25,6 +25,8 @@
 
   <ItemGroup>
     <Resource Include="Assets\PadPeek.ico" />
+    <!-- UI translations, one flat JSON per language (see TRANSLATING.md) -->
+    <EmbeddedResource Include="Lang\*.json" LogicalName="PadPeek.Lang.%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

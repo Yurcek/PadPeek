@@ -20,6 +20,7 @@ public sealed class AppSettings : ObservableObject
     private int _autoDisconnectMinutes;
     private bool _trayShowsBattery = true;
     private bool _firstRunDone;
+    private string _language = "";
 
     public bool PopupOnPsButton { get => _popupOnPs; set => SetField(ref _popupOnPs, value); }
     public PsTrigger PsTrigger { get => _psTrigger; set => SetField(ref _psTrigger, value); }
@@ -37,4 +38,7 @@ public sealed class AppSettings : ObservableObject
 
     public bool TrayShowsBattery { get => _trayShowsBattery; set => SetField(ref _trayShowsBattery, value); }
     public bool FirstRunDone { get => _firstRunDone; set => SetField(ref _firstRunDone, value); }
+
+    /// <summary>UI language code (see <see cref="Loc.Languages"/>); empty = follow Windows.</summary>
+    public string Language { get => _language; set => SetField(ref _language, value ?? ""); }
 }

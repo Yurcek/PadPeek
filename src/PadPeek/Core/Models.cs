@@ -1,4 +1,5 @@
 using System;
+using PadPeek.Services;
 
 namespace PadPeek.Core;
 
@@ -85,7 +86,7 @@ public static class DeviceIds
         ControllerKind.DualSense => "DualSense",
         ControllerKind.DualSenseEdge => "DualSense Edge",
         ControllerKind.DualShock4 => "DualShock 4",
-        _ => "Controller",
+        _ => Loc.T("model.generic"),
     };
 
     public static (int W, int H) TouchpadSize(ControllerKind kind) =>
@@ -93,14 +94,14 @@ public static class DeviceIds
 
     public static string ButtonName(Buttons b, ControllerKind kind) => b switch
     {
-        Buttons.DpadUp => "Su",
-        Buttons.DpadRight => "Destra",
-        Buttons.DpadDown => "Giù",
-        Buttons.DpadLeft => "Sinistra",
-        Buttons.Square => "Quadrato",
-        Buttons.Cross => "Croce",
-        Buttons.Circle => "Cerchio",
-        Buttons.Triangle => "Triangolo",
+        Buttons.DpadUp => Loc.T("button.up"),
+        Buttons.DpadRight => Loc.T("button.right"),
+        Buttons.DpadDown => Loc.T("button.down"),
+        Buttons.DpadLeft => Loc.T("button.left"),
+        Buttons.Square => Loc.T("button.square"),
+        Buttons.Cross => Loc.T("button.cross"),
+        Buttons.Circle => Loc.T("button.circle"),
+        Buttons.Triangle => Loc.T("button.triangle"),
         Buttons.L1 => "L1",
         Buttons.R1 => "R1",
         Buttons.L2 => "L2",
@@ -111,11 +112,11 @@ public static class DeviceIds
         Buttons.R3 => "R3",
         Buttons.PS => "PS",
         Buttons.Touchpad => "Touchpad",
-        Buttons.Mute => "Microfono",
-        Buttons.FnLeft => "Fn sinistro",
-        Buttons.FnRight => "Fn destro",
-        Buttons.PaddleLeft => "Leva post. sx",
-        Buttons.PaddleRight => "Leva post. dx",
+        Buttons.Mute => Loc.T("button.mute"),
+        Buttons.FnLeft => Loc.T("button.fnLeft"),
+        Buttons.FnRight => Loc.T("button.fnRight"),
+        Buttons.PaddleLeft => Loc.T("button.paddleLeft"),
+        Buttons.PaddleRight => Loc.T("button.paddleRight"),
         _ => b.ToString(),
     };
 }
