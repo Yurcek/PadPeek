@@ -43,10 +43,12 @@ public sealed class ControllerViewModel : ObservableObject
         _settings = settings;
         SetLightbarCommand = new RelayCommand(p => SetLightbar(p as string));
         DisconnectCommand = new RelayCommand(_ => Controller.DisconnectBluetooth(), _ => CanDisconnect);
+        Calib = new CalibrationViewModel(controller);
         Refresh();
     }
 
     public Controller Controller { get; }
+    public CalibrationViewModel Calib { get; }
     public ControllerProfile Profile { get; }
 
     public ICommand SetLightbarCommand { get; }
@@ -296,6 +298,7 @@ public sealed class ControllerViewModel : ObservableObject
     {
         State = Controller.State;
         foreach (var p in LiveProps) OnPropertyChanged(p);
+        Calib.Tick();
     }
 }
 

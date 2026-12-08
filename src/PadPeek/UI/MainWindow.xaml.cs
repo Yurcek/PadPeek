@@ -10,7 +10,8 @@ namespace PadPeek.UI;
 
 public partial class MainWindow : Window
 {
-    private static readonly string[] Titles = { "Panoramica", "Statistiche", "Test input", "Impostazioni" };
+    private static readonly string[] Titles = { "Panoramica", "Statistiche", "Test input", "Calibrazione", "Impostazioni" };
+    private const int SettingsPage = 4;
 
     private readonly MainViewModel _vm;
     private readonly DispatcherTimer _liveTimer = new(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(33) };
@@ -23,7 +24,7 @@ public partial class MainWindow : Window
         _liveTimer.Tick += (_, _) => _vm.Selected?.RefreshLive();
         vm.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(MainViewModel.HasControllers)) UpdatePages();
+            if (e.PropertyName is nameof(MainViewModel.HasControllers) or nameof(MainViewModel.Selected)) UpdatePages();
         };
         IsVisibleChanged += (_, _) => UpdatePages();
         UpdatePages();
@@ -49,10 +50,12 @@ public partial class MainWindow : Window
         PageOverview.Visibility = page == 0 && has ? Visibility.Visible : Visibility.Collapsed;
         PageStats.Visibility = page == 1 && has ? Visibility.Visible : Visibility.Collapsed;
         PageInput.Visibility = page == 2 && has ? Visibility.Visible : Visibility.Collapsed;
-        PageSettings.Visibility = page == 3 ? Visibility.Visible : Visibility.Collapsed;
-        EmptyState.Visibility = page != 3 && !has ? Visibility.Visible : Visibility.Collapsed;
+        PageCalib.Visibility = page == 3 && has ? Visibility.Visible : Visibility.Collapsed;
+        PageSettings.Visibility = page == SettingsPage ? Visibility.Visible : Visibility.Collapsed;
+        EmptyState.Visibility = page != SettingsPage && !has ? Visibility.Visible : Visibility.Collapsed;
 
-        bool live = page == 2 && has && IsVisible;
+        if (page == 3 && has && IsVisible) _vm.Selected?.Calib.OnShown();
+        bool live = (page == 2 || page == 3) && has && IsVisible;
         if (live && !_liveTimer.IsEnabled) _liveTimer.Start();
         if (!live && _liveTimer.IsEnabled) _liveTimer.Stop();
     }

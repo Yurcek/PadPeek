@@ -31,6 +31,7 @@
                 <ListBoxItem Tag="&#xE80F;" Content="Panoramica" />
                 <ListBoxItem Tag="&#xE9D2;" Content="Statistiche" />
                 <ListBoxItem Tag="&#xE7FC;" Content="Test input" />
+                <ListBoxItem Tag="&#xF272;" Content="Calibrazione" />
                 <ListBoxItem Tag="&#xE713;" Content="Impostazioni" />
             </ListBox>
         </DockPanel>
@@ -411,6 +412,138 @@
                             </Border>
                         </StackPanel>
                     </Grid>
+
+                    <!-- ============ Calibration -->
+                    <StackPanel x:Name="PageCalib" DataContext="{Binding Selected}" Visibility="Collapsed" MaxWidth="980" HorizontalAlignment="Stretch">
+                        <Border Style="{StaticResource WarningBanner}" Margin="0,0,0,14">
+                            <DockPanel>
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE7BA;" Foreground="{StaticResource WarningBrush}" FontSize="18"
+                                           VerticalAlignment="Top" Margin="0,1,12,0" />
+                                <StackPanel>
+                                    <TextBlock Text="Funzione sperimentale" FontWeight="SemiBold" FontSize="14" />
+                                    <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,3,0,0"
+                                               Text="La calibrazione usa comandi interni del controller non documentati da Sony, ricostruiti dalla comunità (progetto dualshock-tools). Funziona solo via cavo USB, su DualShock 4 e DualSense originali. Non ripara levette guaste: se l'analisi indica un guasto, serve una riparazione." />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+
+                        <!-- 1 · analysis -->
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SectionTitle}" Text="1 · Analisi delle levette" />
+                                <TextBlock Style="{StaticResource Caption}" Text="Nessun rischio: legge soltanto i valori delle levette, non modifica nulla." />
+                                <Grid Margin="0,16,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="22" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="30" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <ui:StickView Width="150" Height="150" Margin="8" X="{Binding State.LX}" Y="{Binding State.LY}" Profile="{Binding Calib.LeftProfile}" />
+                                        <TextBlock Text="Sinistra" FontSize="12" HorizontalAlignment="Center" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <ui:StickView Width="150" Height="150" Margin="8" X="{Binding State.RX}" Y="{Binding State.RY}" Profile="{Binding Calib.RightProfile}" />
+                                        <TextBlock Text="Destra" FontSize="12" HorizontalAlignment="Center" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="4" VerticalAlignment="Center">
+                                        <TextBlock Text="Sinistra" FontSize="13" FontWeight="SemiBold" />
+                                        <TextBlock Style="{StaticResource Caption}" Text="{Binding Calib.LeftRestText}" Margin="0,2,0,0" />
+                                        <TextBlock Style="{StaticResource Caption}" Text="{Binding Calib.LeftSweepText}" />
+                                        <TextBlock Text="Destra" FontSize="13" FontWeight="SemiBold" Margin="0,10,0,0" />
+                                        <TextBlock Style="{StaticResource Caption}" Text="{Binding Calib.RightRestText}" Margin="0,2,0,0" />
+                                        <TextBlock Style="{StaticResource Caption}" Text="{Binding Calib.RightSweepText}" />
+                                        <TextBlock Text="{Binding Calib.Recommendation}" FontSize="13" TextWrapping="Wrap" Margin="0,12,0,0"
+                                                   Visibility="{Binding Calib.Recommendation, Converter={StaticResource StringToVis}}" />
+                                        <TextBlock Style="{StaticResource Caption}" Text="{Binding Calib.AnalysisHint}" TextWrapping="Wrap" Margin="0,12,0,0" />
+                                        <WrapPanel Margin="0,12,0,0">
+                                            <Button Style="{StaticResource SubtleButton}" Content="Misura il centro" Margin="0,0,10,0" Command="{Binding Calib.MeasureRestCommand}" />
+                                            <Button Style="{StaticResource SubtleButton}" Content="{Binding Calib.SweepButtonText}" Command="{Binding Calib.SweepCommand}" />
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 2 · temporary calibration -->
+                        <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SectionTitle}" Text="2 · Calibrazione temporanea" />
+                                <Border Style="{StaticResource WarningBanner}" Margin="0,6,0,12">
+                                    <DockPanel>
+                                        <TextBlock Style="{StaticResource Icon}" Text="&#xE7BA;" Foreground="{StaticResource WarningBrush}" FontSize="16"
+                                                   VerticalAlignment="Top" Margin="0,1,10,0" />
+                                        <TextBlock FontSize="13" TextWrapping="Wrap"
+                                                   Text="Rischio basso: la nuova calibrazione resta nella memoria temporanea del controller e sparisce spegnendolo o con il pulsante Annulla, che lo riavvia. Un risultato sbagliato si corregge ripetendo la calibrazione." />
+                                    </DockPanel>
+                                </Border>
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Left" Margin="0,1,10,0" VerticalAlignment="Top" FontSize="14">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource Icon}">
+                                                <Setter Property="Text" Value="&#xE946;" />
+                                                <Setter Property="Foreground" Value="{StaticResource TextTertiary}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Calib.RequirementOk}" Value="True">
+                                                        <Setter Property="Text" Value="&#xE73E;" />
+                                                        <Setter Property="Foreground" Value="{StaticResource SuccessBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <TextBlock Style="{StaticResource Caption}" Text="{Binding Calib.RequirementText}" TextWrapping="Wrap" />
+                                </DockPanel>
+                                <WrapPanel Margin="0,14,0,0">
+                                    <Button Style="{StaticResource AccentButton}" Content="Calibra il centro" Margin="0,0,10,8" Command="{Binding Calib.CenterCommand}" />
+                                    <Button Style="{StaticResource SubtleButton}" Content="{Binding Calib.RangeButtonText}" Margin="0,0,10,8" Command="{Binding Calib.RangeCommand}" />
+                                    <Button Style="{StaticResource SubtleButton}" Content="Annulla (riavvia il controller)" Margin="0,0,0,8" Command="{Binding Calib.RebootCommand}" />
+                                </WrapPanel>
+                                <ProgressBar Style="{StaticResource Meter}" Value="{Binding Calib.Progress, Mode=OneWay}" Margin="0,4,0,8"
+                                             Visibility="{Binding Calib.IsBusy, Converter={StaticResource BoolToVis}}" />
+                                <TextBlock Text="{Binding Calib.Status}" TextWrapping="Wrap" FontSize="13"
+                                           Visibility="{Binding Calib.Status, Converter={StaticResource StringToVis}}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Calib.StatusIsError}" Value="True">
+                                                    <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,8,0,0"
+                                           Text="Centro: appoggia il controller e non toccare le levette. Corsa: ruota lentamente le levette lungo il bordo per 3 o 4 giri. Dopo ogni calibrazione ripeti l'analisi." />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 3 · permanent save -->
+                        <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SectionTitle}" Text="3 · Salvataggio permanente" />
+                                <Border Style="{StaticResource DangerBanner}" Margin="0,6,0,12">
+                                    <DockPanel>
+                                        <TextBlock Style="{StaticResource Icon}" Text="&#xE7BA;" Foreground="{StaticResource DangerBrush}" FontSize="18"
+                                                   VerticalAlignment="Top" Margin="0,1,12,0" />
+                                        <StackPanel>
+                                            <TextBlock Text="Rischio alto" FontWeight="SemiBold" FontSize="14" />
+                                            <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,3,0,0"
+                                                       Text="Scrive la calibrazione nella memoria permanente del controller con comandi non ufficiali. Un errore, o il cavo scollegato durante la scrittura, può lasciare il controller con una calibrazione sbagliata o, in rari casi, inutilizzabile. Non si annulla riavviando e può far decadere la garanzia. Sui controller non originali è disattivato, ma il controllo non è infallibile." />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                                <TextBlock Style="{StaticResource Caption}" Text="{Binding Calib.SaveHint}" TextWrapping="Wrap" />
+                                <CheckBox Content="Ho letto i rischi e procedo sotto la mia responsabilità" Margin="0,12,0,0"
+                                          IsChecked="{Binding Calib.RisksAccepted}" IsEnabled="{Binding Calib.TempDone}" />
+                                <Button Style="{StaticResource SubtleButton}" Content="Salva nel controller" Margin="0,12,0,0" HorizontalAlignment="Left"
+                                        Foreground="{StaticResource DangerBrush}" Command="{Binding Calib.SaveCommand}" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
 
                     <!-- ============ Settings -->
                     <StackPanel x:Name="PageSettings" Visibility="Collapsed" MaxWidth="900" HorizontalAlignment="Stretch">

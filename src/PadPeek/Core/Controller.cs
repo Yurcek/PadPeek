@@ -68,6 +68,9 @@ public sealed class Controller : IDisposable
 
     public bool IsReady { get; private set; }
 
+    /// <summary>Optional hook called on the reader thread for every parsed report (stick analysis).</summary>
+    public volatile Action<ControllerState>? Sampler;
+
     public void Start()
     {
         if (!_device.TryOpen(out var stream))
@@ -152,6 +155,7 @@ public sealed class Controller : IDisposable
             var s = ReportParser.Parse(buf, n, Kind, bt);
             if (s is null) continue;
             _state = s;
+            Sampler?.Invoke(s);
             if (!IsReady)
             {
                 IsReady = true;
@@ -332,6 +336,40 @@ public sealed class Controller : IDisposable
         Connection == ConnectionType.Bluetooth && Mac is not null && Bluetooth.Disconnect(Mac);
 
     // --------------------------------------------------------------- features
+
+    /// <summary>Reads a feature report (byte 0 = id). Null on error or when the pad doesn't answer in time.</summary>
+    public byte[]? GetFeatureReport(byte id, int timeoutMs = 1500) => WithTimeout(() => TryGetFeature(id), timeoutMs);
+
+    /// <summary>Sends a feature report: <paramref name="id"/> followed by <paramref name="payload"/>, zero-padded.</summary>
+    public bool SendFeatureReport(byte id, byte[] payload, int timeoutMs = 1500) =>
+        WithTimeout(() => TrySetFeature(id, payload) ? (object)true : null, timeoutMs) is not null;
+
+    private bool TrySetFeature(byte id, byte[] payload)
+    {
+        var s = _stream;
+        if (s is null) return false;
+        try
+        {
+            int len = _device.GetMaxFeatureReportLength();
+            if (len < payload.Length + 1) return false;
+            var buf = new byte[len];
+            buf[0] = id;
+            Buffer.BlockCopy(payload, 0, buf, 1, payload.Length);
+            s.SetFeature(buf);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    // Clones may never answer some reports; don't let a hung call block the caller forever.
+    private static T? WithTimeout<T>(Func<T?> f, int ms) where T : class
+    {
+        var t = System.Threading.Tasks.Task.Run(f);
+        return t.Wait(ms) ? t.Result : null;
+    }
 
     private byte[]? TryGetFeature(byte id)
     {

@@ -28,6 +28,19 @@
         <GradientStop Offset="1" Color="#2F5FE0" />
     </LinearGradientBrush>
 
+    <!-- Risk banners -->
+    <Style x:Key="WarningBanner" TargetType="Border">
+        <Setter Property="Background" Value="#1FFFB340" />
+        <Setter Property="BorderBrush" Value="#73FFB340" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="Padding" Value="14,12" />
+    </Style>
+    <Style x:Key="DangerBanner" TargetType="Border" BasedOn="{StaticResource WarningBanner}">
+        <Setter Property="Background" Value="#24FF5F57" />
+        <Setter Property="BorderBrush" Value="#8CFF5F57" />
+    </Style>
+
     <!-- Brand mark (design/logo/build.py, 256 grid): P = ring bowl + stem (nonzero), cap = the peeking stick.
          Regular cut for 32 px and up, small cut (pixel-grid) for 16-24 px. -->
     <SolidColorBrush x:Key="BrandInk" Color="#0E1320" />
