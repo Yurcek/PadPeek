@@ -44,6 +44,8 @@ public sealed class MainViewModel : ObservableObject
             Process.Start(new ProcessStartInfo(Loc.ContributeUrl) { UseShellExecute = true }));
         DonateCommand = new RelayCommand(_ =>
             Process.Start(new ProcessStartInfo(Loc.DonateUrl) { UseShellExecute = true }));
+        ModelCreditCommand = new RelayCommand(url =>
+            Process.Start(new ProcessStartInfo(url as string ?? Loc.Ds4ModelUrl) { UseShellExecute = true }));
         LanguageOptions = new[] { new Option<string>("", () => Loc.T("settings.languageAuto")) }
             .Concat(Loc.Languages.Select(l => new Option<string>(l.Code, () => l.NativeName)))
             .ToList();
@@ -70,8 +72,15 @@ public sealed class MainViewModel : ObservableObject
     public ICommand OpenDataFolderCommand { get; }
     public ICommand ContributeCommand { get; }
     public ICommand DonateCommand { get; }
+    public ICommand ModelCreditCommand { get; }
     public ICommand? TestPopupCommand { get; set; }
     public ICommand? ReconnectCommand { get; set; }
+    public ICommand? UnhideAllCommand { get; set; }
+
+    private bool _hasHiddenPads;
+
+    /// <summary>Some pad is hidden from games through HidHide (shown in settings as a way back).</summary>
+    public bool HasHiddenPads { get => _hasHiddenPads; set => SetField(ref _hasHiddenPads, value); }
 
     public string VersionText => Loc.T("app.version", Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "1.0.0");
 

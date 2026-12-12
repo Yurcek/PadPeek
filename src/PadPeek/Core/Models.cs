@@ -3,9 +3,10 @@ using PadPeek.Services;
 
 namespace PadPeek.Core;
 
-public enum ControllerKind { DualSense, DualSenseEdge, DualShock4 }
+public enum ControllerKind { DualSense, DualSenseEdge, DualShock4, XiaomiGamepad, Xbox }
 
-public enum ConnectionType { Usb, Bluetooth }
+/// <summary>Wireless = an Xbox pad over Bluetooth or the Xbox Wireless adapter (XInput doesn't say which).</summary>
+public enum ConnectionType { Usb, Bluetooth, Wireless }
 
 public enum BatteryStatus { Unknown, Discharging, Charging, Full, NotCharging, Error }
 
@@ -63,6 +64,9 @@ public sealed class ControllerState
     public TouchPoint Touch1 { get; init; }
     public TouchPoint Touch2 { get; init; }
 
+    /// <summary>Runs on AA cells (Xiaomi gamepad, Xbox pads with alkaline batteries): "replace", not "charge".</summary>
+    public bool DisposableBatteries { get; init; }
+
     /// <summary>True when the report carries battery/motion/touch data (USB or BT extended mode).</summary>
     public bool Extended { get; init; }
 
@@ -72,6 +76,15 @@ public sealed class ControllerState
 public static class DeviceIds
 {
     public const int SonyVendorId = 0x054C;
+    public const int XiaomiVendorId = 0x2717;
+    public const int XiaomiGamepadProductId = 0x3144;
+
+    public static ControllerKind? KindFromIds(int vid, int pid) => vid switch
+    {
+        SonyVendorId => KindFromProductId(pid),
+        XiaomiVendorId when pid == XiaomiGamepadProductId => ControllerKind.XiaomiGamepad,
+        _ => null,
+    };
 
     public static ControllerKind? KindFromProductId(int pid) => pid switch
     {
@@ -81,18 +94,42 @@ public static class DeviceIds
         _ => null,
     };
 
+    /// <summary>Sony pads take lightbar, LED, firmware and calibration commands; the others are read-only.</summary>
+    public static bool IsSony(ControllerKind kind) => kind is ControllerKind.DualSense or ControllerKind.DualSenseEdge or ControllerKind.DualShock4;
+
     public static string DisplayName(ControllerKind kind) => kind switch
     {
         ControllerKind.DualSense => "DualSense",
         ControllerKind.DualSenseEdge => "DualSense Edge",
         ControllerKind.DualShock4 => "DualShock 4",
+        ControllerKind.XiaomiGamepad => "Xiaomi Gamepad",
+        ControllerKind.Xbox => "Xbox Controller",
         _ => Loc.T("model.generic"),
     };
 
     public static (int W, int H) TouchpadSize(ControllerKind kind) =>
         kind == ControllerKind.DualShock4 ? (1920, 942) : (1920, 1080);
 
-    public static string ButtonName(Buttons b, ControllerKind kind) => b switch
+    /// <summary>Model name from the product id XInput reports for an Xbox pad.</summary>
+    public static string XboxModelName(ushort productId) => productId switch
+    {
+        0x028E or 0x028F or 0x0291 or 0x02A1 or 0x0719 => "Xbox 360 Controller",
+        0x02E3 or 0x0B00 or 0x0B05 or 0x0B22 => "Xbox Elite Controller",
+        0x0B12 or 0x0B13 => "Xbox Series Controller",
+        0x02D1 or 0x02DD or 0x02E0 or 0x02EA or 0x02FD or 0x0B20 => "Xbox One Controller",
+        _ => "Xbox Controller",
+    };
+
+    /// <summary>Name of the home button that opens the popup.</summary>
+    public static string HomeButtonName(ControllerKind kind) => kind switch
+    {
+        ControllerKind.XiaomiGamepad => "Mi",
+        ControllerKind.Xbox => "Xbox",
+        _ => "PS",
+    };
+
+    public static string ButtonName(Buttons b, ControllerKind kind) =>
+        kind is ControllerKind.XiaomiGamepad or ControllerKind.Xbox ? XboxButtonName(b, kind) : b switch
     {
         Buttons.DpadUp => Loc.T("button.up"),
         Buttons.DpadRight => Loc.T("button.right"),
@@ -117,6 +154,29 @@ public static class DeviceIds
         Buttons.FnRight => Loc.T("button.fnRight"),
         Buttons.PaddleLeft => Loc.T("button.paddleLeft"),
         Buttons.PaddleRight => Loc.T("button.paddleRight"),
+        _ => b.ToString(),
+    };
+
+    /// <summary>Labels printed on Xbox-layout pads (Xbox controllers, the Xiaomi gamepad).</summary>
+    private static string XboxButtonName(Buttons b, ControllerKind kind) => b switch
+    {
+        Buttons.DpadUp => Loc.T("button.up"),
+        Buttons.DpadRight => Loc.T("button.right"),
+        Buttons.DpadDown => Loc.T("button.down"),
+        Buttons.DpadLeft => Loc.T("button.left"),
+        Buttons.Cross => "A",
+        Buttons.Circle => "B",
+        Buttons.Square => "X",
+        Buttons.Triangle => "Y",
+        Buttons.L1 => "LB",
+        Buttons.R1 => "RB",
+        Buttons.L2 => "LT",
+        Buttons.R2 => "RT",
+        Buttons.Create => kind == ControllerKind.Xbox ? "View" : "Back",
+        Buttons.Options => kind == ControllerKind.Xbox ? "Menu" : "Start",
+        Buttons.L3 => "LS",
+        Buttons.R3 => "RS",
+        Buttons.PS => HomeButtonName(kind),
         _ => b.ToString(),
     };
 }

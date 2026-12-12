@@ -3,7 +3,7 @@ using System;
 namespace PadPeek.Core;
 
 /// <summary>
-/// Decodes DualSense / DualShock 4 HID input reports.
+/// Decodes DualSense / DualShock 4 (and Xiaomi gamepad) HID input reports.
 /// Layouts follow the Linux hid-playstation driver.
 ///
 /// DualSense  USB  0x01 (64 B)  -> common block at offset 1
@@ -19,6 +19,9 @@ public static class ReportParser
     {
         if (len < 10) return null;
         byte id = d[0];
+
+        if (kind == ControllerKind.XiaomiGamepad)
+            return id == 0x04 && len >= 21 ? ParseXiaomi(d) : null;
 
         if (kind == ControllerKind.DualShock4)
         {
@@ -115,20 +118,57 @@ public static class ReportParser
         };
     }
 
+    /// <summary>
+    /// Xiaomi Mi gamepad, Bluetooth report 0x04 (21 B): buttons, hat, sticks, analog triggers,
+    /// battery in percent at byte 19 and the Mi button at byte 20.
+    /// </summary>
+    private static ControllerState ParseXiaomi(byte[] d)
+    {
+        byte b1 = d[1], b2 = d[2];
+        Buttons b = Hat(d[4]);
+        if ((b1 & 0x01) != 0) b |= Buttons.Cross;    // A
+        if ((b1 & 0x02) != 0) b |= Buttons.Circle;   // B
+        if ((b1 & 0x08) != 0) b |= Buttons.Square;   // X
+        if ((b1 & 0x10) != 0) b |= Buttons.Triangle; // Y
+        if ((b1 & 0x40) != 0) b |= Buttons.L1;
+        if ((b1 & 0x80) != 0) b |= Buttons.R1;
+        if ((b2 & 0x01) != 0) b |= Buttons.L2;
+        if ((b2 & 0x02) != 0) b |= Buttons.R2;
+        if ((b2 & 0x04) != 0) b |= Buttons.Create;   // Back
+        if ((b2 & 0x08) != 0) b |= Buttons.Options;  // Start
+        if ((b2 & 0x20) != 0) b |= Buttons.L3;
+        if ((b2 & 0x40) != 0) b |= Buttons.R3;
+        if ((d[20] & 0x01) != 0) b |= Buttons.PS;    // Mi
+
+        // The pad only reports a level: no charging flag. 0 means "not measured yet".
+        int level = d[19];
+        return new ControllerState
+        {
+            LX = d[5], LY = d[6], RX = d[7], RY = d[8],
+            L2 = d[11], R2 = d[12],
+            Buttons = b,
+            BatteryPercent = level > 0 ? Math.Min(level, 100) : null,
+            BatteryStatus = level > 0 ? BatteryStatus.Discharging : BatteryStatus.Unknown,
+            Extended = true,
+        };
+    }
+
+    private static Buttons Hat(int v) => v switch
+    {
+        0 => Buttons.DpadUp,
+        1 => Buttons.DpadUp | Buttons.DpadRight,
+        2 => Buttons.DpadRight,
+        3 => Buttons.DpadDown | Buttons.DpadRight,
+        4 => Buttons.DpadDown,
+        5 => Buttons.DpadDown | Buttons.DpadLeft,
+        6 => Buttons.DpadLeft,
+        7 => Buttons.DpadUp | Buttons.DpadLeft,
+        _ => Buttons.None,
+    };
+
     private static Buttons DecodeButtons(byte b0, byte b1, byte b2, bool edge)
     {
-        Buttons b = (b0 & 0x0F) switch
-        {
-            0 => Buttons.DpadUp,
-            1 => Buttons.DpadUp | Buttons.DpadRight,
-            2 => Buttons.DpadRight,
-            3 => Buttons.DpadDown | Buttons.DpadRight,
-            4 => Buttons.DpadDown,
-            5 => Buttons.DpadDown | Buttons.DpadLeft,
-            6 => Buttons.DpadLeft,
-            7 => Buttons.DpadUp | Buttons.DpadLeft,
-            _ => Buttons.None,
-        };
+        Buttons b = Hat(b0 & 0x0F);
         if ((b0 & 0x10) != 0) b |= Buttons.Square;
         if ((b0 & 0x20) != 0) b |= Buttons.Cross;
         if ((b0 & 0x40) != 0) b |= Buttons.Circle;

@@ -54,8 +54,13 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <ui:ControllerGlyph Width="124" Height="84" State="{Binding State}" IsDark="{Binding IsDarkBody}"
-                                                    LightbarColor="{Binding LightbarColor}" />
+                                <Grid Width="124" Height="84">
+                                    <ui:ControllerGlyph State="{Binding State}" IsDark="{Binding IsDarkBody}" IsXbox="{Binding IsXboxLayout}"
+                                                        LightbarColor="{Binding LightbarColor}"
+                                                        Visibility="{Binding HasRender, Converter={StaticResource InvBoolToVis}}" />
+                                    <ui:ControllerRender Model="{Binding RenderModel}" LightbarColor="{Binding LightbarColor}"
+                                                         Visibility="{Binding HasRender, Converter={StaticResource BoolToVis}}" />
+                                </Grid>
                                 <StackPanel Grid.Column="1" Margin="12,0,8,0" VerticalAlignment="Center">
                                     <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                     <StackPanel Orientation="Horizontal" Margin="0,3,0,0">

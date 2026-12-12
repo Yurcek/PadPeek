@@ -90,6 +90,7 @@ public partial class App : Application
         {
             TestPopupCommand = new RelayCommand(_ => _popup.ShowPopup(hint: Loc.T("popup.preview"))),
             ReconnectCommand = new RelayCommand(_ => Task.Run(() => _manager?.Reconnect())),
+            UnhideAllCommand = new RelayCommand(_ => UnhideAll()),
         };
 
         _popup = new PopupWindow(_settings) { DataContext = _vm };
@@ -183,6 +184,7 @@ public partial class App : Application
     {
         var vm = _vm.Controllers.FirstOrDefault(x => x.Controller == c);
         if (vm is null) return;
+        vm.StopXbox();
         FlushStats(vm, 0);
         _ps.Remove(vm);
         _vm.Controllers.Remove(vm);
@@ -266,6 +268,7 @@ public partial class App : Application
         }
 
         UpdateTray();
+        _vm.HasHiddenPads = _profiles.Profiles.Values.Any(p => p.HiddenInstanceId is not null);
 
         if (now - _lastProfileSave > TimeSpan.FromMinutes(1))
         {
@@ -300,10 +303,23 @@ public partial class App : Application
             return;
         }
         if (!_settings.LowBatteryAlert || pct > _settings.LowBatteryThreshold || !_lowBatteryWarned.Add(id)) return;
-        _popup.ShowPopup(Loc.T("popup.lowBattery", vm.Name, pct));
+        _popup.ShowPopup(Loc.T(vm.UsesDisposableBatteries ? "popup.lowBatteryAA" : "popup.lowBattery", vm.Name, pct));
     }
 
-    private void CheckAutoOff(ControllerViewModel vm)
+    /// <summary>Makes every pad PadPeek hid with HidHide visible again (also those not connected now).</summary>
+    private async void UnhideAll()
+    {
+        foreach (var p in _profiles.Profiles.Values.Where(p => p.HiddenInstanceId is not null).ToList())
+        {
+            string id = p.HiddenInstanceId!;
+            if (await Task.Run(() => HidHide.Unhide(id))) p.HiddenInstanceId = null;
+        }
+        Storage.Save("profiles.json", _profiles);
+        _vm.HasHiddenPads = _profiles.Profiles.Values.Any(p => p.HiddenInstanceId is not null);
+        _ = Task.Run(() => _manager?.Reconnect());
+    }
+
+        private void CheckAutoOff(ControllerViewModel vm)
     {
         int minutes = _settings.AutoDisconnectMinutes;
         var c = vm.Controller;
@@ -379,7 +395,11 @@ public partial class App : Application
         if (_exiting) return;
         _exiting = true;
         _tick.Stop();
-        foreach (var vm in _vm.Controllers) FlushStats(vm, 0);
+        foreach (var vm in _vm.Controllers)
+        {
+            vm.StopXbox();
+            FlushStats(vm, 0);
+        }
         Storage.Save("profiles.json", _profiles);
         Storage.Save("settings.json", _settings);
         if (_main is not null)

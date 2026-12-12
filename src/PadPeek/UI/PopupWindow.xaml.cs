@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Input;
@@ -6,6 +7,7 @@ using System.Windows.Interop;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using PadPeek.Services;
+using PadPeek.ViewModels;
 
 namespace PadPeek.UI;
 
@@ -125,12 +127,26 @@ public partial class PopupWindow : Window
         };
     }
 
-    private string HintForTrigger() => _settings.PsTrigger switch
+    private string HintForTrigger()
     {
-        PsTrigger.DoublePress => Loc.T("popup.hint.double"),
-        PsTrigger.Hold => Loc.T("popup.hint.hold"),
-        _ => Loc.T("popup.hint.single"),
-    };
+        // Name the pads' own button (Mi, Xbox) when every connected pad has the same non-PS one.
+        var names = DataContext is MainViewModel m ? m.Controllers.Select(c => c.HomeButtonName).Distinct().ToList() : new();
+        if (names.Count == 1 && names[0] != "PS")
+        {
+            return _settings.PsTrigger switch
+            {
+                PsTrigger.DoublePress => Loc.T("popup.hint.doubleNamed", names[0]),
+                PsTrigger.Hold => Loc.T("popup.hint.holdNamed", names[0]),
+                _ => Loc.T("popup.hint.singleNamed", names[0]),
+            };
+        }
+        return _settings.PsTrigger switch
+        {
+            PsTrigger.DoublePress => Loc.T("popup.hint.double"),
+            PsTrigger.Hold => Loc.T("popup.hint.hold"),
+            _ => Loc.T("popup.hint.single"),
+        };
+    }
 
     private void Close_Click(object sender, RoutedEventArgs e) => HidePopup();
 

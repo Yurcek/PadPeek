@@ -40,6 +40,24 @@ public sealed class Controller : IDisposable
             : ConnectionType.Usb;
     }
 
+    /// <summary>An Xbox controller read through XInput slot <paramref name="slot"/> (0..3) instead of HID.</summary>
+    public Controller(int slot, ushort vendorId, ushort productId, bool wireless)
+    {
+        _device = null!; // never touched: every HID path is skipped for XInput pads
+        _xinputSlot = slot;
+        Kind = ControllerKind.Xbox;
+        DevicePath = "xinput:" + slot;
+        Connection = wireless ? ConnectionType.Wireless : ConnectionType.Usb;
+        _idOverride = $"xbox-{vendorId:x4}{productId:x4}";
+        _modelName = DeviceIds.XboxModelName(productId);
+    }
+
+    private readonly int _xinputSlot = -1;
+    private readonly string? _idOverride;
+    private readonly string? _modelName;
+
+    public bool IsXInput => _xinputSlot >= 0;
+
     public string DevicePath { get; }
     public ControllerKind Kind { get; }
     public ConnectionType Connection { get; }
@@ -52,10 +70,17 @@ public sealed class Controller : IDisposable
     public DateTime LastActivityUtc => new(Interlocked.Read(ref _lastActivityTicks), DateTimeKind.Utc);
 
     /// <summary>Stable id used for profiles/stats: MAC if known, else a hash of the path.</summary>
-    public string Id => Mac ?? "path-" + (uint)DevicePath.GetHashCode();
+    /// <remarks>XInput exposes no serial number, so Xbox pads are told apart by model only.</remarks>
+    public string Id => _idOverride ?? Mac ?? "path-" + (uint)DevicePath.GetHashCode();
 
-    public string ModelName => DeviceIds.DisplayName(Kind);
-    public bool SupportsPlayerLeds => Kind != ControllerKind.DualShock4;
+    public string ModelName => _modelName ?? DeviceIds.DisplayName(Kind);
+    public bool IsSony => DeviceIds.IsSony(Kind);
+    public bool SupportsLightbar => IsSony;
+    public bool SupportsPlayerLeds => Kind is ControllerKind.DualSense or ControllerKind.DualSenseEdge;
+    public bool SupportsRumble => Kind == ControllerKind.XiaomiGamepad;
+
+    /// <summary>Optional hook called on the reader thread for every parsed report (Xbox mode).</summary>
+    public volatile Action<ControllerState>? Forwarder;
 
     /// <summary>Raised on the reader thread when PS goes down (true) or up (false).</summary>
     public event Action<Controller, bool>? PsButtonChanged;
@@ -73,6 +98,13 @@ public sealed class Controller : IDisposable
 
     public void Start()
     {
+        if (IsXInput)
+        {
+            _thread = new Thread(XInputLoop) { IsBackground = true, Name = "XInput " + _xinputSlot };
+            _thread.Start();
+            return;
+        }
+
         if (!_device.TryOpen(out var stream))
             throw new IOException("Could not open the HID device.");
         _stream = stream;
@@ -88,6 +120,17 @@ public sealed class Controller : IDisposable
             _stream = null;
             throw new LinkDownException();
         }
+        // Only Sony pads get feature reads: on the Xiaomi pad some feature reports
+        // stop input or rewrite its calibration, so it's never sent any of them here.
+        if (!IsSony)
+        {
+            StartReader();
+            // The Xiaomi pad sends nothing until a control moves, so don't wait for a report to show it:
+            // the radio already confirmed the link (a powered-off pad threw LinkDownException above).
+            if (Mac is not null) MarkReady(ControllerState.Empty);
+            return;
+        }
+
         ReadFirmware();
 
         if (Connection == ConnectionType.Bluetooth && _requestExtended)
@@ -98,6 +141,11 @@ public sealed class Controller : IDisposable
             if (Kind == ControllerKind.DualShock4) TryGetFeature(0x02);
         }
 
+        StartReader();
+    }
+
+    private void StartReader()
+    {
         _thread = new Thread(ReadLoop) { IsBackground = true, Name = "HID " + ModelName };
         _thread.Start();
     }
@@ -154,31 +202,165 @@ public sealed class Controller : IDisposable
 
             var s = ReportParser.Parse(buf, n, Kind, bt);
             if (s is null) continue;
-            _state = s;
-            Sampler?.Invoke(s);
-            if (!IsReady)
-            {
-                IsReady = true;
-                prev = s.Buttons; // don't count buttons held while connecting
-                Ready?.Invoke(this);
-            }
-
-            Buttons cur = s.Buttons;
-            Buttons down = cur & ~prev;
-            if (down != Buttons.None)
-            {
-                uint bits = (uint)down;
-                for (int i = 0; i < ControllerState.ButtonBitCount; i++)
-                    if ((bits & (1u << i)) != 0) Interlocked.Increment(ref _pressCounts[i]);
-            }
-            if (((cur ^ prev) & Buttons.PS) != 0)
-                PsButtonChanged?.Invoke(this, (cur & Buttons.PS) != 0);
-            prev = cur;
-
-            TrackActivity(s);
+            if (!IsReady) prev = s.Buttons; // don't count buttons held while connecting
+            Deliver(s, ref prev);
+            MarkReady(s);
         }
 
         if (!_disposed) Lost?.Invoke(this);
+    }
+
+    /// <summary>Publishes a new state: hooks, press counters, home-button edges, activity.</summary>
+    private void Deliver(ControllerState s, ref Buttons prev)
+    {
+        _state = s;
+        Forwarder?.Invoke(s);
+        Sampler?.Invoke(s);
+
+        Buttons cur = s.Buttons;
+        Buttons down = cur & ~prev;
+        if (down != Buttons.None)
+        {
+            uint bits = (uint)down;
+            for (int i = 0; i < ControllerState.ButtonBitCount; i++)
+                if ((bits & (1u << i)) != 0) Interlocked.Increment(ref _pressCounts[i]);
+        }
+        if (((cur ^ prev) & Buttons.PS) != 0)
+            PsButtonChanged?.Invoke(this, (cur & Buttons.PS) != 0);
+        prev = cur;
+
+        TrackActivity(s);
+    }
+
+    /// <summary>Polls an XInput slot (~120 Hz) and its battery (every 10 s) until the pad goes away.</summary>
+    private void XInputLoop()
+    {
+        uint lastPacket = uint.MaxValue;
+        Buttons prev = Buttons.None;
+        XInput.BatteryInformation? battery = null;
+        var batteryAge = Stopwatch.StartNew();
+        bool batteryDue = true;
+        var connected = Stopwatch.StartNew();
+        var sw = Stopwatch.StartNew();
+        int packets = 0;
+
+        while (!_disposed)
+        {
+            if (VirtualPads.Contains(_xinputSlot) || !XInput.TryGetState(_xinputSlot, out var x)) break;
+
+            if (batteryDue || batteryAge.ElapsedMilliseconds >= 10_000)
+            {
+                var b = XInput.GetBattery(_xinputSlot);
+                if (!Nullable.Equals(b, battery)) lastPacket = uint.MaxValue; // republish with the new battery
+                battery = b;
+                batteryAge.Restart();
+                batteryDue = false;
+            }
+
+            if (x.PacketNumber != lastPacket)
+            {
+                if (lastPacket != uint.MaxValue) packets++;
+                lastPacket = x.PacketNumber;
+                var s = FromXInput(x.Gamepad, battery);
+                if (!IsReady) prev = s.Buttons;
+                Deliver(s, ref prev);
+            }
+
+            if (sw.ElapsedMilliseconds >= 1000)
+            {
+                ReportRate = packets * 1000.0 / sw.ElapsedMilliseconds;
+                packets = 0;
+                sw.Restart();
+            }
+
+            // Wait a moment before showing it: Xbox mode's own virtual pad also lands in an XInput
+            // slot, and it is recognised (and skipped) only once ViGEm reports its slot number.
+            if (!IsReady && connected.ElapsedMilliseconds >= 1500) MarkReady(_state);
+
+            Thread.Sleep(8);
+        }
+
+        if (!_disposed) Lost?.Invoke(this);
+    }
+
+    private static ControllerState FromXInput(XInput.Gamepad g, XInput.BatteryInformation? battery)
+    {
+        static byte Axis(short v) => (byte)((v + 32768) >> 8);
+        ushort w = g.Buttons;
+        Buttons b = Buttons.None;
+        void Map(ushort bit, Buttons to)
+        {
+            if ((w & bit) != 0) b |= to;
+        }
+        Map(XInput.DpadUp, Buttons.DpadUp);
+        Map(XInput.DpadDown, Buttons.DpadDown);
+        Map(XInput.DpadLeft, Buttons.DpadLeft);
+        Map(XInput.DpadRight, Buttons.DpadRight);
+        Map(XInput.A, Buttons.Cross);
+        Map(XInput.B, Buttons.Circle);
+        Map(XInput.X, Buttons.Square);
+        Map(XInput.Y, Buttons.Triangle);
+        Map(XInput.LeftShoulder, Buttons.L1);
+        Map(XInput.RightShoulder, Buttons.R1);
+        Map(XInput.Back, Buttons.Create);
+        Map(XInput.Start, Buttons.Options);
+        Map(XInput.LeftThumb, Buttons.L3);
+        Map(XInput.RightThumb, Buttons.R3);
+        Map(XInput.Guide, Buttons.PS);
+        const byte triggerThreshold = 30; // XINPUT_GAMEPAD_TRIGGER_THRESHOLD
+        if (g.LeftTrigger > triggerThreshold) b |= Buttons.L2;
+        if (g.RightTrigger > triggerThreshold) b |= Buttons.R2;
+
+        // XInput only reports four battery levels: show a value inside each band.
+        int? pct = null;
+        var status = BatteryStatus.Unknown;
+        bool cable = false, disposable = false;
+        if (battery is { } bi)
+        {
+            switch (bi.Type)
+            {
+                case XInput.BatteryWired:
+                    cable = true;
+                    break;
+                case XInput.BatteryAlkaline:
+                case XInput.BatteryNimh:
+                    pct = bi.Level switch
+                    {
+                        XInput.LevelEmpty => 5,
+                        XInput.LevelLow => 25,
+                        XInput.LevelMedium => 60,
+                        _ => 100,
+                    };
+                    status = BatteryStatus.Discharging;
+                    disposable = bi.Type == XInput.BatteryAlkaline;
+                    break;
+            }
+        }
+
+        return new ControllerState
+        {
+            LX = Axis(g.ThumbLX), LY = (byte)(255 - Axis(g.ThumbLY)),
+            RX = Axis(g.ThumbRX), RY = (byte)(255 - Axis(g.ThumbRY)),
+            L2 = g.LeftTrigger, R2 = g.RightTrigger,
+            Buttons = b,
+            BatteryPercent = pct,
+            BatteryStatus = status,
+            CablePlugged = cable,
+            DisposableBatteries = disposable,
+            Extended = true,
+        };
+    }
+
+    private readonly object _readyLock = new();
+
+    private void MarkReady(ControllerState s)
+    {
+        lock (_readyLock)
+        {
+            if (IsReady) return;
+            IsReady = true;
+        }
+        Ready?.Invoke(this);
     }
 
     /// <summary>True only when we're confident a Bluetooth pad is no longer linked.</summary>
@@ -186,9 +368,10 @@ public sealed class Controller : IDisposable
     {
         if (Connection != ConnectionType.Bluetooth) return false; // USB unplug makes Read throw
         if (Mac is not null && Bluetooth.IsConnected(Mac) is bool up) return !up;
-        // No radio answer: in extended mode the pad streams hundreds of reports a second,
-        // so a long silence means it's gone.
-        return _requestExtended && silentMs >= 4000;
+        // No radio answer: in extended mode a Sony pad streams hundreds of reports a second,
+        // so a long silence means it's gone. (The Xiaomi pad reports only now and then;
+        // when it powers off, reads fail on their own.)
+        return IsSony && _requestExtended && silentMs >= 4000;
     }
 
     private void TrackActivity(ControllerState s)
@@ -216,6 +399,8 @@ public sealed class Controller : IDisposable
 
     private bool SendLeds(byte? r, byte? g, byte? b, int? player)
     {
+        if (!IsSony) return false;
+        if (player is not null && !SupportsPlayerLeds) return false;
         try
         {
             lock (_writeLock)
@@ -331,6 +516,16 @@ public sealed class Controller : IDisposable
         return true;
     }
 
+    /// <summary>
+    /// Xiaomi gamepad rumble: feature report 0x20 = small (right) motor, large (left) motor.
+    /// This is the only report PadPeek ever sends to that pad.
+    /// </summary>
+    public bool SetRumble(byte small, byte large)
+    {
+        if (Kind != ControllerKind.XiaomiGamepad) return false;
+        lock (_writeLock) return TrySetFeature(0x20, new[] { small, large });
+    }
+
     /// <summary>Turns a Bluetooth pad off by dropping the link.</summary>
     public bool DisconnectBluetooth() =>
         Connection == ConnectionType.Bluetooth && Mac is not null && Bluetooth.Disconnect(Mac);
@@ -338,11 +533,14 @@ public sealed class Controller : IDisposable
     // --------------------------------------------------------------- features
 
     /// <summary>Reads a feature report (byte 0 = id). Null on error or when the pad doesn't answer in time.</summary>
-    public byte[]? GetFeatureReport(byte id, int timeoutMs = 1500) => WithTimeout(() => TryGetFeature(id), timeoutMs);
+    /// <remarks>Sony pads only: never used on the Xiaomi pad, where feature reports can corrupt its calibration.</remarks>
+    public byte[]? GetFeatureReport(byte id, int timeoutMs = 1500) =>
+        IsSony ? WithTimeout(() => TryGetFeature(id), timeoutMs) : null;
 
     /// <summary>Sends a feature report: <paramref name="id"/> followed by <paramref name="payload"/>, zero-padded.</summary>
+    /// <remarks>Sony pads only, like <see cref="GetFeatureReport"/>.</remarks>
     public bool SendFeatureReport(byte id, byte[] payload, int timeoutMs = 1500) =>
-        WithTimeout(() => TrySetFeature(id, payload) ? (object)true : null, timeoutMs) is not null;
+        IsSony && WithTimeout(() => TrySetFeature(id, payload) ? (object)true : null, timeoutMs) is not null;
 
     private bool TrySetFeature(byte id, byte[] payload)
     {
@@ -401,7 +599,7 @@ public sealed class Controller : IDisposable
         catch { /* not exposed on this transport */ }
 
         // USB: pairing-info feature report carries the MAC little-endian at bytes 1..6.
-        if (Connection == ConnectionType.Usb)
+        if (Connection == ConnectionType.Usb && IsSony)
         {
             var f = TryGetFeature(Kind == ControllerKind.DualShock4 ? (byte)0x12 : (byte)0x09);
             if (f is { Length: >= 7 })

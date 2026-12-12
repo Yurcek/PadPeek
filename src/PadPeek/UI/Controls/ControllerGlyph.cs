@@ -6,7 +6,7 @@ using PadPeek.Core;
 namespace PadPeek.UI.Controls;
 
 /// <summary>
-/// Vector drawing of a PlayStation-style pad on a 240×160 canvas.
+/// Vector drawing of a PlayStation-style pad (or, with <see cref="IsXbox"/>, an Xbox-layout pad) on a 240×160 canvas.
 /// With <see cref="Live"/> it lights pressed buttons, moves the sticks and fills the triggers.
 /// </summary>
 public sealed class ControllerGlyph : FrameworkElement
@@ -35,6 +35,10 @@ public sealed class ControllerGlyph : FrameworkElement
         nameof(IsDark), typeof(bool), typeof(ControllerGlyph),
         new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender));
 
+    public static readonly DependencyProperty IsXboxProperty = DependencyProperty.Register(
+        nameof(IsXbox), typeof(bool), typeof(ControllerGlyph),
+        new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender));
+
     public static readonly DependencyProperty LiveProperty = DependencyProperty.Register(
         nameof(Live), typeof(bool), typeof(ControllerGlyph),
         new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender));
@@ -49,6 +53,8 @@ public sealed class ControllerGlyph : FrameworkElement
 
     public ControllerState State { get => (ControllerState)GetValue(StateProperty); set => SetValue(StateProperty, value); }
     public bool IsDark { get => (bool)GetValue(IsDarkProperty); set => SetValue(IsDarkProperty, value); }
+    /// <summary>Offset sticks, A/B/X/Y and a home button instead of touchpad and lightbar (Xiaomi gamepad).</summary>
+    public bool IsXbox { get => (bool)GetValue(IsXboxProperty); set => SetValue(IsXboxProperty, value); }
     public bool Live { get => (bool)GetValue(LiveProperty); set => SetValue(LiveProperty, value); }
     public Color LightbarColor { get => (Color)GetValue(LightbarColorProperty); set => SetValue(LightbarColorProperty, value); }
     public Size TouchpadSize { get => (Size)GetValue(TouchpadSizeProperty); set => SetValue(TouchpadSizeProperty, value); }
@@ -100,14 +106,24 @@ public sealed class ControllerGlyph : FrameworkElement
 
         dc.DrawGeometry(p.Body, p.Outline, Body);
 
+        if (IsXbox)
+        {
+            DrawDpad(dc, p, st, 94, 92);
+            DrawXboxFaceButtons(dc, p, st);
+            DrawSticks(dc, p, st, new Point(60, 58), new Point(146, 92));
+            DrawXboxCenterButtons(dc, p, st);
+            dc.Pop();
+            return;
+        }
+
         dc.PushClip(Body);
         dc.DrawGeometry(p.Plate, null, Plate);
         DrawTouchpad(dc, p, st);
         dc.Pop();
 
-        DrawDpad(dc, p, st);
+        DrawDpad(dc, p, st, 48, 58);
         DrawFaceButtons(dc, p, st);
-        DrawSticks(dc, p, st);
+        DrawSticks(dc, p, st, new Point(96, 86), new Point(144, 86));
         DrawCenterButtons(dc, p, st);
 
         dc.Pop();
@@ -169,9 +185,8 @@ public sealed class ControllerGlyph : FrameworkElement
         }
     }
 
-    private void DrawDpad(DrawingContext dc, Palette p, ControllerState st)
+    private void DrawDpad(DrawingContext dc, Palette p, ControllerState st, double cx, double cy)
     {
-        const double cx = 48, cy = 58;
         void Arm(Rect r, Buttons b) =>
             dc.DrawRoundedRectangle(st.IsPressed(b) ? Accent : p.Dpad, null, r, 2.2, 2.2);
         Arm(new Rect(cx - 4.5, cy - 15, 9, 11), Buttons.DpadUp);
@@ -206,7 +221,7 @@ public sealed class ControllerGlyph : FrameworkElement
             dc.DrawRectangle(null, pen, new Rect(c.X - 2.7, c.Y - 2.7, 5.4, 5.4)));
     }
 
-    private void DrawSticks(DrawingContext dc, Palette p, ControllerState st)
+    private void DrawSticks(DrawingContext dc, Palette p, ControllerState st, Point left, Point right)
     {
         void Stick(Point c, byte x, byte y, bool pressed)
         {
@@ -215,8 +230,39 @@ public sealed class ControllerGlyph : FrameworkElement
             dc.DrawEllipse(p.StickCap, pressed ? AccentPen : new Pen(Solid("#FF4A4F5A"), 0.8), cap, 9, 9);
             dc.DrawEllipse(null, new Pen(Solid("#30FFFFFF"), 0.8), cap, 6, 6);
         }
-        Stick(new Point(96, 86), st.LX, st.LY, st.IsPressed(Buttons.L3));
-        Stick(new Point(144, 86), st.RX, st.RY, st.IsPressed(Buttons.R3));
+        Stick(left, st.LX, st.LY, st.IsPressed(Buttons.L3));
+        Stick(right, st.RX, st.RY, st.IsPressed(Buttons.R3));
+    }
+
+    // ------------------------------------------------------------ Xbox layout
+
+    private static readonly Typeface LetterFace = new(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
+
+    private void DrawXboxFaceButtons(DrawingContext dc, Palette p, ControllerState st)
+    {
+        const double cx = 186, cy = 58, d = 13, r = 6.6;
+        double dip = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+        void Btn(Point c, Buttons b, string letter)
+        {
+            bool on = st.IsPressed(b);
+            dc.DrawEllipse(on ? Accent : p.Face, p.Outline, c, r, r);
+            var text = new FormattedText(letter, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+                LetterFace, 7.5, on ? White : p.Symbol.Brush, dip);
+            dc.DrawText(text, new Point(c.X - text.Width / 2, c.Y - text.Height / 2));
+        }
+        Btn(new Point(cx, cy - d), Buttons.Triangle, "Y");
+        Btn(new Point(cx + d, cy), Buttons.Circle, "B");
+        Btn(new Point(cx, cy + d), Buttons.Cross, "A");
+        Btn(new Point(cx - d, cy), Buttons.Square, "X");
+    }
+
+    private void DrawXboxCenterButtons(DrawingContext dc, Palette p, ControllerState st)
+    {
+        // home (Mi) button with a ring, back and start either side of it
+        dc.DrawEllipse(null, new Pen(p.Small, 0.8), new Point(120, 46), 8, 8);
+        dc.DrawEllipse(st.IsPressed(Buttons.PS) ? Accent : Solid("#FF3A3E48"), null, new Point(120, 46), 5.6, 5.6);
+        dc.DrawRoundedRectangle(st.IsPressed(Buttons.Create) ? Accent : p.Small, null, new Rect(96, 60, 9, 4.4), 2.2, 2.2);
+        dc.DrawRoundedRectangle(st.IsPressed(Buttons.Options) ? Accent : p.Small, null, new Rect(135, 60, 9, 4.4), 2.2, 2.2);
     }
 
     private void DrawCenterButtons(DrawingContext dc, Palette p, ControllerState st)

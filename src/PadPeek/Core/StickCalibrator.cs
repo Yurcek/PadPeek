@@ -34,6 +34,7 @@ public sealed class StickCalibrator
     /// <summary>Why this pad can't be calibrated, or null when it can.</summary>
     public static string? Unsupported(Controller c) => c.Kind switch
     {
+        ControllerKind.XiaomiGamepad or ControllerKind.Xbox => Loc.T("calib.req.sonyOnly"),
         ControllerKind.DualSenseEdge => Loc.T("calib.req.edge"),
         _ when c.Connection != ConnectionType.Usb =>
             Loc.T("calib.req.usbOnly"),

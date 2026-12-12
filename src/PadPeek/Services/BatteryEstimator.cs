@@ -12,7 +12,13 @@ namespace PadPeek.Services;
 /// </summary>
 public static class BatteryEstimator
 {
-    private static double DefaultDrain(ControllerKind k) => k == ControllerKind.DualShock4 ? 14 : 15; // %/h
+    private static double DefaultDrain(ControllerKind k) => k switch // %/h
+    {
+        ControllerKind.DualShock4 => 14,
+        ControllerKind.XiaomiGamepad => 4, // two AA cells last for days of play
+        ControllerKind.Xbox => 3,          // AA cells or the Play & Charge kit: 30+ hours
+        _ => 15,
+    };
     private const double DefaultCharge = 40; // %/h
 
     /// <summary>Updates the learned rates in <paramref name="p"/> from the latest run.</summary>
@@ -25,6 +31,8 @@ public static class BatteryEstimator
         double hours = (last.Time - first.Time).TotalHours;
         int delta = Math.Abs(last.Percent - first.Percent);
         if (hours < 0.25 || delta < 10) return;
+        // A level that went up while discharging means fresh batteries, not a rate.
+        if (!last.Charging && last.Percent > first.Percent) return;
 
         double rate = delta / hours;
         if (last.Charging)

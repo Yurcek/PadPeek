@@ -4,8 +4,8 @@
 
 # PadPeek
 
-**Battery, stats and stick health for PlayStation controllers on Windows.**<br/>
-Press the **PS** button and a status card slides into the corner of your screen.
+**Battery, stats and stick health for PlayStation, Xbox and Xiaomi controllers on Windows.**<br/>
+Press the **PS** button (or **Xbox**, or **Mi**) and a status card slides into the corner of your screen.
 
 [![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows11&logoColor=white)](#install)
 [![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
@@ -20,12 +20,16 @@ Press the **PS** button and a status card slides into the corner of your screen.
 PadPeek is a small tray app that does for **DualSense**, **DualSense Edge** and **DualShock 4** what the
 AirPods card does on a phone: a glance at the battery without leaving your game. Behind the popup there's a
 full dashboard with play-time statistics, a live input tester, a drift check and an experimental stick
-calibration. No drivers, no account, no telemetry.
+calibration. It also reads **Xbox controllers** and the **Xiaomi Mi Gamepad**, and can make the Xiaomi pad
+work in games as an Xbox controller. No account, no telemetry, and no drivers for the core features.
 
 ## Highlights
 
-- **PS-button popup** that never steals focus from your game: single press, double press or hold, your choice.
+- **Home-button popup** (PS, Xbox or Mi) that never steals focus from your game: single press, double press or
+  hold, your choice.
 - **Real battery estimates**, learned from how *your* controller drains and charges, not a guess.
+- **3D view of your controller**: DualSense, DualShock 4 and Xbox pads are shown as rendered models whose buttons
+  light up as you press them, with the light bar glowing in the color you picked.
 - **Tray icon with a status light**: amber below 40%, red below 20%, green while charging.
 - **Works over USB and Bluetooth**, notices disconnects within seconds, can turn idle Bluetooth pads off.
 - **Stick analysis and calibration**: measure drift and circularity, recalibrate, all behind clear risk warnings.
@@ -44,7 +48,7 @@ calibration. No drivers, no account, no telemetry.
     <td width="50%" valign="top">
       <img src="docs/images/overview.png" alt="Overview page" />
       <p><b>Overview</b><br/>Battery ring with time left or time to full, connection, report rate, audio jack,
-      firmware. Rename each controller, pick the light bar color and the player LEDs.</p>
+      firmware. Rename each controller, pick the light bar color (previewed on the 3D model) and the player LEDs.</p>
     </td>
     <td width="50%" valign="top">
       <img src="docs/images/stats.png" alt="Statistics page" />
@@ -55,8 +59,8 @@ calibration. No drivers, no account, no telemetry.
   <tr>
     <td width="50%" valign="top">
       <img src="docs/images/input.png" alt="Input test page" />
-      <p><b>Input test</b><br/>A live drawing of the controller: buttons, sticks, triggers and touchpad
-      fingers, plus a drift readout for each stick.</p>
+      <p><b>Input test</b><br/>A live 3D view of the controller: pressed buttons light up, sticks move,
+      triggers fill and touchpad fingers show up, plus a drift readout for each stick.</p>
     </td>
     <td width="50%" valign="top">
       <img src="docs/images/calibration.png" alt="Calibration page" />
@@ -86,8 +90,47 @@ calibration. No drivers, no account, no telemetry.
 | DualSense | ✅ | ✅ | ✅ | ✅ | ✅ | 🧪 USB |
 | DualSense Edge | ✅ | ✅ | ✅ | ✅ | ✅ | — |
 | DualShock 4 (v1, v2) | ✅ | ✅ | ✅ | ✅ | — | 🧪 USB |
+| Xbox Series, Xbox One, Elite, Xbox 360 | 🧪 | 🧪 | 🧪 4 levels | — | — | — |
+| Xiaomi Mi Gamepad | — | ✅ | ✅ | — | — | — |
 
-🧪 experimental
+🧪 experimental (Xbox support hasn't been tested on a real controller yet: feedback welcome)
+
+Every controller gets the popup, stats, the input test and the stick check (drift and circularity). Light bar,
+player LEDs and calibration are PlayStation-only. DualSense, DualSense Edge, DualShock 4 and Xbox controllers are
+drawn as 3D models; the Xiaomi pad uses a flat drawing, or the Xbox model while Xbox mode is on.
+
+### Xbox controllers
+
+PadPeek reads Xbox controllers through XInput, the same Windows API games use, so it works with USB, Bluetooth and
+the Xbox Wireless adapter and needs no driver. The Xbox button opens the popup.
+
+- **Battery**: XInput only reports four levels (empty, low, medium, full), so the card shows an approximate value
+  and the estimates are rough. A wired controller shows *Wired, no battery*.
+- **Xbox button**: Windows opens the Xbox Game Bar with it. Use *Double press* or *Hold* as the gesture, or turn
+  off *Open Xbox Game Bar using this button on a controller* in **Windows Settings → Gaming → Xbox Game Bar**.
+- **Steam Input** and PadPeek's own Xbox mode create virtual Xbox controllers: PadPeek recognises and skips them.
+  Other emulators (DS4Windows and the like) show up as an extra Xbox 360 controller.
+- XInput gives no serial number, so two controllers of the same model share their stats.
+
+### Xiaomi Mi Gamepad
+
+PadPeek reads the Xiaomi pad's battery (it runs on two AA cells), buttons, sticks and triggers over Bluetooth. The
+Mi button works like PS. When the batteries run low, the popup reminds you to replace them. PadPeek never sends
+the pad configuration commands: the one thing it ever sends to it is rumble, in Xbox mode.
+
+#### Xbox mode
+
+Windows sees the Xiaomi pad as a generic DirectInput controller, so games that only support Xbox controllers
+ignore it. Turn on **Xbox mode** on its overview page and PadPeek mirrors it onto a virtual Xbox 360 controller,
+with the game's rumble sent back to the pad. The Mi button isn't passed to games: it keeps opening PadPeek.
+
+- It needs the free [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases/latest) driver. PadPeek tells you
+  when it's missing and starts Xbox mode as soon as it's installed. ViGEmBus is no longer developed, but its last
+  release (1.22) works on Windows 10 and 11, x64, x86 and ARM64.
+- Some games read both controllers and see every press twice. **Hide the real controller from games** fixes that
+  with [HidHide](https://github.com/nefarius/HidHide/releases/latest) (x64 only): PadPeek hides the pad from every
+  other app and adds itself to HidHide's allowed apps. Changing it asks for administrator permission. If you
+  uninstall PadPeek, make the pad visible again first (the switch, or **Settings → Hidden controllers**).
 
 ## Install
 
@@ -139,7 +182,8 @@ No C# needed.
 - **Bluetooth battery**: in basic mode the controller doesn't report its battery. *Extended Bluetooth mode* turns
   it on, but a few old DirectInput games may stop seeing the controller until you turn it off and on again.
 - **Light bar**: games and Steam can override the colors and LEDs set by PadPeek.
-- **Battery precision**: controllers report charge in 10% steps, so estimates start rough and improve with use.
+- **Battery precision**: PlayStation controllers report charge in 10% steps and Xbox controllers in four
+  levels, so estimates start rough and improve with use. The Xiaomi pad reports single percents.
 - **Calibration** is experimental and works over USB only, on genuine controllers. It can't fix a worn-out stick:
   when the analysis says *likely faulty*, the controller needs a repair. Read the warnings in the app before the
   permanent save.
@@ -169,12 +213,12 @@ dotnet publish src/PadPeek -c Release -r win-x64 --self-contained -p:PublishSing
 
 ```
 src/PadPeek/
-  Core/        HID reading, report parsing, output (light bar, LEDs), Bluetooth, calibration
-  Services/    settings, profiles and stats, battery estimates, startup, localization
+  Core/        HID and XInput reading, report parsing, output (light bar, LEDs), Bluetooth, calibration
+  Services/    settings, profiles and stats, battery estimates, Xbox mode, startup, localization
   ViewModels/  state exposed to the UI
   UI/          main window, popup, tray icon, custom-drawn controls
   Lang/        one JSON file per language
-  Assets/      app icon
+  Assets/      app icon; Renders/ holds the layered 3D controller pictures (base, button masks, sticks, light)
 design/logo/   logo, icons and brand guidelines (generated by build.py)
 docs/images/   README screenshots
 installer/     Inno Setup script and build script
@@ -237,9 +281,24 @@ Bug reports and pull requests are welcome. Translations are the easiest way to h
 
 - Report formats follow the Linux kernel driver [`hid-playstation`](https://github.com/torvalds/linux/blob/master/drivers/hid/hid-playstation.c).
 - The calibration protocol comes from the community project [dualshock-tools](https://github.com/dualshock-tools) (MIT).
+- The Xiaomi Mi Gamepad mapping and rumble report were checked against [mi-360](https://github.com/dancol90/mi-360) (BSD-3-Clause).
+- The controller pictures are renders of these 3D models, all [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/):
+  - DualShock 4: "[DualShock 4 PlayStation Controller](https://sketchfab.com/3d-models/dualshock-4-playstation-controller-e3c2f0dc16524fc19cdde45bad1de1a9)" by [shaielwolf](https://sketchfab.com/shaielwolf)
+  - DualSense: "[Playstation 5 Dualsense](https://sketchfab.com/3d-models/playstation-5-dualsense-878c1f882808477ab81c2fe86d5a3936)" by [AHarmlessPotato](https://sketchfab.com/AHarmlessPotato)
+  - Xbox: "[Xbox Inalambric Controller (Black)](https://sketchfab.com/3d-models/xbox-inalambric-controller-black-29cc9624894a4f2cae7d2a675044db45)" by [DogexorRexUwU](https://sketchfab.com/oscar.lopez.riviello)
+- Xbox mode uses [ViGEm.NET](https://github.com/nefarius/ViGEm.NET) (MIT) and the ViGEmBus driver by Nefarius.
 - Inspired by [WPods](https://github.com/FPNDev/wpods).
 
 ## License
 
 [MIT](LICENSE). PadPeek is an independent project, not affiliated with or endorsed by Sony Interactive
-Entertainment. DualSense, DualShock and PlayStation are trademarks of their respective owners.
+Entertainment, Microsoft or Xiaomi. DualSense, DualShock, PlayStation, Xbox and Xiaomi are trademarks of their
+respective owners.
+
+The controller pictures are rendered from 3D models licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/):
+"[DualShock 4 PlayStation Controller](https://sketchfab.com/3d-models/dualshock-4-playstation-controller-e3c2f0dc16524fc19cdde45bad1de1a9)" by
+[shaielwolf](https://sketchfab.com/shaielwolf),
+"[Playstation 5 Dualsense](https://sketchfab.com/3d-models/playstation-5-dualsense-878c1f882808477ab81c2fe86d5a3936)" by
+[AHarmlessPotato](https://sketchfab.com/AHarmlessPotato) and
+"[Xbox Inalambric Controller (Black)](https://sketchfab.com/3d-models/xbox-inalambric-controller-black-29cc9624894a4f2cae7d2a675044db45)" by
+[DogexorRexUwU](https://sketchfab.com/oscar.lopez.riviello).

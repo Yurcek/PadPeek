@@ -22,6 +22,12 @@ public sealed class ControllerProfile
     public bool ApplyLightbarOnConnect { get; set; }
     public int PlayerLeds { get; set; } = -1;
 
+    /// <summary>Mirror this pad onto a virtual Xbox 360 controller (Xiaomi gamepad only).</summary>
+    public bool XboxMode { get; set; }
+
+    /// <summary>PnP instance id this pad was hidden under with HidHide, null when it isn't hidden.</summary>
+    public string? HiddenInstanceId { get; set; }
+
     public DateTime FirstSeen { get; set; } = DateTime.Now;
     public DateTime LastSeen { get; set; } = DateTime.Now;
     public int Sessions { get; set; }

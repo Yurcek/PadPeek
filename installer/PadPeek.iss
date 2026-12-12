@@ -1,7 +1,7 @@
 ﻿; Installer di PadPeek (Inno Setup 6). Compilalo con installer\build.ps1.
 
 #ifndef AppVersion
-  #define AppVersion "1.0.0"
+  #define AppVersion "1.1.0"
 #endif
 #ifndef AppArch
   #define AppArch "x64"

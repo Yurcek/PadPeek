@@ -103,8 +103,13 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <ui:ControllerGlyph Height="200" State="{Binding State}" IsDark="{Binding IsDarkBody}"
-                                                    LightbarColor="{Binding LightbarColor}" />
+                                <Grid Height="200">
+                                    <ui:ControllerGlyph State="{Binding State}" IsDark="{Binding IsDarkBody}" IsXbox="{Binding IsXboxLayout}"
+                                                        LightbarColor="{Binding LightbarColor}"
+                                                        Visibility="{Binding HasRender, Converter={StaticResource InvBoolToVis}}" />
+                                    <ui:ControllerRender Model="{Binding RenderModel}" LightbarColor="{Binding LightbarColor}"
+                                                         Visibility="{Binding HasRender, Converter={StaticResource BoolToVis}}" />
+                                </Grid>
                                 <StackPanel Grid.Column="1" Margin="28,0,20,0" VerticalAlignment="Center">
                                     <TextBox Style="{StaticResource InlineEdit}" FontSize="26" FontWeight="SemiBold"
                                              FontFamily="{StaticResource DisplayFont}" Margin="-4,0,0,0"
@@ -124,7 +129,7 @@
                                                 <TextBlock Text="{Binding RateText}" FontSize="12" Margin="6,0,0,0" />
                                             </StackPanel>
                                         </Border>
-                                        <Border Style="{StaticResource Chip}">
+                                        <Border Style="{StaticResource Chip}" Visibility="{Binding HasAudioJack, Converter={StaticResource BoolToVis}}">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Style="{StaticResource Icon}" FontSize="12" Text="&#xE7F6;" />
                                                 <TextBlock Text="{Binding AudioText}" FontSize="12" Margin="6,0,0,0" />
@@ -157,7 +162,7 @@
                             </Grid.ColumnDefinitions>
 
                             <!-- Lights -->
-                            <Border Style="{StaticResource Card}">
+                            <Border Style="{StaticResource Card}" Visibility="{Binding SupportsLightbar, Converter={StaticResource BoolToVis}}">
                                 <StackPanel>
                                     <TextBlock Style="{StaticResource SectionTitle}" Text="{l:Tr overview.lights}" />
                                     <TextBlock Style="{StaticResource Caption}" Text="{l:Tr overview.lightbarColor}" Margin="0,0,0,10" />
@@ -200,6 +205,46 @@
                                             <TextBlock Style="{StaticResource Caption}" Text="{l:Tr overview.reapplyHint}" TextWrapping="Wrap" />
                                         </StackPanel>
                                     </DockPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Xbox mode (Xiaomi gamepad) -->
+                            <Border Style="{StaticResource Card}" Visibility="{Binding SupportsXboxMode, Converter={StaticResource BoolToVis}}">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" Margin="12,0,0,0" VerticalAlignment="Top"
+                                                  IsChecked="{Binding XboxMode}" />
+                                        <TextBlock Style="{StaticResource SectionTitle}" Text="{l:Tr xbox.title}" />
+                                    </DockPanel>
+                                    <TextBlock Style="{StaticResource Caption}" Text="{l:Tr xbox.hint}" TextWrapping="Wrap" />
+                                    <DockPanel Margin="0,12,0,0">
+                                        <TextBlock Style="{StaticResource Icon}" Text="&#xE7FC;" FontSize="13" VerticalAlignment="Top" Margin="0,2,8,0" />
+                                        <TextBlock Text="{Binding XboxStatusText}" FontSize="13" TextWrapping="Wrap" />
+                                    </DockPanel>
+                                    <StackPanel Visibility="{Binding XboxDriverMissing, Converter={StaticResource BoolToVis}}" Margin="0,8,0,0">
+                                        <TextBlock Style="{StaticResource Caption}" Text="{l:Tr xbox.driverHint}" TextWrapping="Wrap" />
+                                        <Button Style="{StaticResource SubtleButton}" HorizontalAlignment="Left" Margin="0,10,0,0"
+                                                Content="{l:Tr xbox.downloadDriver}" Command="{Binding DownloadViGEmCommand}" />
+                                    </StackPanel>
+                                    <Button Style="{StaticResource SubtleButton}" HorizontalAlignment="Left" Margin="0,10,0,0"
+                                            Content="{l:Tr xbox.retry}" Command="{Binding RetryXboxCommand}"
+                                            Visibility="{Binding XboxFailed, Converter={StaticResource BoolToVis}}" />
+                                    <TextBlock Style="{StaticResource Caption}" Text="{l:Tr xbox.miNote}" TextWrapping="Wrap" Margin="0,10,0,0" />
+
+                                    <Border Height="1" Background="{StaticResource DividerBrush}" Margin="0,14,0,12" />
+                                    <DockPanel>
+                                        <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" Margin="12,0,0,0" VerticalAlignment="Top"
+                                                  IsChecked="{Binding HideFromGames}" IsEnabled="{Binding CanChangeHide}" />
+                                        <StackPanel>
+                                            <TextBlock Text="{l:Tr xbox.hide}" FontSize="13" TextWrapping="Wrap" />
+                                            <TextBlock Style="{StaticResource Caption}" Text="{l:Tr xbox.hideHint}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <StackPanel Visibility="{Binding HidHideInstalled, Converter={StaticResource InvBoolToVis}}" Margin="0,8,0,0">
+                                        <TextBlock Style="{StaticResource Caption}" Text="{l:Tr xbox.hidHideMissing}" TextWrapping="Wrap" />
+                                        <Button Style="{StaticResource SubtleButton}" HorizontalAlignment="Left" Margin="0,10,0,0"
+                                                Content="{l:Tr xbox.downloadHidHide}" Command="{Binding DownloadHidHideCommand}" />
+                                    </StackPanel>
                                 </StackPanel>
                             </Border>
 
@@ -368,8 +413,14 @@
                         </Grid.ColumnDefinitions>
                         <Border Style="{StaticResource Card}" VerticalAlignment="Top">
                             <StackPanel>
-                                <ui:ControllerGlyph Height="330" Live="True" State="{Binding State}" IsDark="{Binding IsDarkBody}"
-                                                    LightbarColor="{Binding LightbarColor}" TouchpadSize="{Binding TouchpadSize}" Margin="0,10,0,10" />
+                                <Grid Height="330" Margin="0,10,0,10">
+                                    <ui:ControllerGlyph Live="True" State="{Binding State}" IsDark="{Binding IsDarkBody}" IsXbox="{Binding IsXboxLayout}"
+                                                        LightbarColor="{Binding LightbarColor}" TouchpadSize="{Binding TouchpadSize}"
+                                                        Visibility="{Binding HasRender, Converter={StaticResource InvBoolToVis}}" />
+                                    <ui:ControllerRender Live="True" Model="{Binding RenderModel}" State="{Binding State}"
+                                                         LightbarColor="{Binding LightbarColor}" TouchpadSize="{Binding TouchpadSize}"
+                                                         Visibility="{Binding HasRender, Converter={StaticResource BoolToVis}}" />
+                                </Grid>
                                 <Border Height="1" Background="{StaticResource DividerBrush}" Margin="0,10,0,12" />
                                 <TextBlock Style="{StaticResource Caption}" Text="{l:Tr input.pressed}" />
                                 <TextBlock Text="{Binding PressedText}" FontSize="15" Margin="0,4,0,0" TextWrapping="Wrap" />
@@ -410,13 +461,13 @@
                                 <StackPanel>
                                     <TextBlock Style="{StaticResource SectionTitle}" Text="{l:Tr input.triggers}" />
                                     <DockPanel>
-                                        <TextBlock Text="L2" Width="28" FontSize="13" />
+                                        <TextBlock Text="{Binding L2Label}" Width="28" FontSize="13" />
                                         <TextBlock Text="{Binding L2Text}" DockPanel.Dock="Right" Width="44" TextAlignment="Right" FontSize="13"
                                                    Foreground="{StaticResource TextSecondary}" />
                                         <ProgressBar Style="{StaticResource Meter}" Value="{Binding L2Value, Mode=OneWay}" VerticalAlignment="Center" />
                                     </DockPanel>
                                     <DockPanel Margin="0,12,0,0">
-                                        <TextBlock Text="R2" Width="28" FontSize="13" />
+                                        <TextBlock Text="{Binding R2Label}" Width="28" FontSize="13" />
                                         <TextBlock Text="{Binding R2Text}" DockPanel.Dock="Right" Width="44" TextAlignment="Right" FontSize="13"
                                                    Foreground="{StaticResource TextSecondary}" />
                                         <ProgressBar Style="{StaticResource Meter}" Value="{Binding R2Value, Mode=OneWay}" VerticalAlignment="Center" />
@@ -425,9 +476,14 @@
                             </Border>
                             <Border Style="{StaticResource Card}" Margin="0,14,0,0">
                                 <StackPanel>
-                                    <TextBlock Style="{StaticResource SectionTitle}" Text="{l:Tr input.touchTitle}" />
-                                    <TextBlock Style="{StaticResource Caption}" Text="{l:Tr input.touches}" />
-                                    <TextBlock Text="{Binding TouchText}" FontSize="13" Margin="0,2,0,10" FontFamily="Cascadia Mono, Consolas" />
+                                    <TextBlock Style="{StaticResource SectionTitle}" Text="{l:Tr input.touchTitle}"
+                                               Visibility="{Binding HasTouchpad, Converter={StaticResource BoolToVis}}" />
+                                    <TextBlock Style="{StaticResource SectionTitle}" Text="{l:Tr input.reportsTitle}"
+                                               Visibility="{Binding HasTouchpad, Converter={StaticResource InvBoolToVis}}" />
+                                    <StackPanel Visibility="{Binding HasTouchpad, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock Style="{StaticResource Caption}" Text="{l:Tr input.touches}" />
+                                        <TextBlock Text="{Binding TouchText}" FontSize="13" Margin="0,2,0,10" FontFamily="Cascadia Mono, Consolas" />
+                                    </StackPanel>
                                     <TextBlock Style="{StaticResource Caption}" Text="{l:Tr input.rate}" />
                                     <TextBlock FontSize="13" Margin="0,2,0,0">
                                         <Run Text="{Binding RateText, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding ReportModeText, Mode=OneWay}" />
@@ -439,7 +495,15 @@
 
                     <!-- ============ Calibration -->
                     <StackPanel x:Name="PageCalib" DataContext="{Binding Selected}" Visibility="Collapsed" MaxWidth="980" HorizontalAlignment="Stretch">
-                        <Border Style="{StaticResource WarningBanner}" Margin="0,0,0,14">
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,14"
+                                Visibility="{Binding SupportsCalibration, Converter={StaticResource InvBoolToVis}}">
+                            <DockPanel>
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE946;" FontSize="18" VerticalAlignment="Top" Margin="0,1,12,0" />
+                                <TextBlock Text="{l:Tr calib.req.sonyOnly}" TextWrapping="Wrap" FontSize="13" VerticalAlignment="Center" />
+                            </DockPanel>
+                        </Border>
+                        <Border Style="{StaticResource WarningBanner}" Margin="0,0,0,14"
+                                Visibility="{Binding SupportsCalibration, Converter={StaticResource BoolToVis}}">
                             <DockPanel>
                                 <TextBlock Style="{StaticResource Icon}" Text="&#xE7BA;" Foreground="{StaticResource WarningBrush}" FontSize="18"
                                            VerticalAlignment="Top" Margin="0,1,12,0" />
@@ -492,7 +556,7 @@
                         </Border>
 
                         <!-- 2 · temporary calibration -->
-                        <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+                        <Border Style="{StaticResource Card}" Margin="0,14,0,0" Visibility="{Binding SupportsCalibration, Converter={StaticResource BoolToVis}}">
                             <StackPanel>
                                 <TextBlock Style="{StaticResource SectionTitle}" Text="{l:Tr calib.step2}" />
                                 <Border Style="{StaticResource WarningBanner}" Margin="0,6,0,12">
@@ -546,7 +610,7 @@
                         </Border>
 
                         <!-- 3 · permanent save -->
-                        <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+                        <Border Style="{StaticResource Card}" Margin="0,14,0,0" Visibility="{Binding SupportsCalibration, Converter={StaticResource BoolToVis}}">
                             <StackPanel>
                                 <TextBlock Style="{StaticResource SectionTitle}" Text="{l:Tr calib.step3}" />
                                 <Border Style="{StaticResource DangerBanner}" Margin="0,6,0,12">
@@ -723,6 +787,18 @@
                             </DockPanel>
                         </Border>
 
+                        <Border Style="{StaticResource SettingRow}" Visibility="{Binding HasHiddenPads, Converter={StaticResource BoolToVis}}">
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Style="{StaticResource SubtleButton}" Content="{l:Tr settings.unhide}" VerticalAlignment="Center"
+                                        Command="{Binding UnhideAllCommand}" />
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE7B3;" Margin="0,0,16,0" />
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{l:Tr settings.hidden}" FontSize="14" />
+                                    <TextBlock Style="{StaticResource Caption}" Text="{l:Tr settings.hiddenHint}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+
                         <TextBlock Style="{StaticResource GroupTitle}" Text="{l:Tr settings.groupSystem}" />
                         <Border Style="{StaticResource SettingRow}">
                             <DockPanel>
@@ -789,6 +865,16 @@
                         </Border>
                         <TextBlock Style="{StaticResource Caption}" Margin="2,18,0,0" Foreground="{StaticResource TextTertiary}"
                                    Text="{l:Tr settings.disclaimer}" />
+                        <WrapPanel Margin="2,6,0,0">
+                            <TextBlock Style="{StaticResource Caption}" Foreground="{StaticResource TextTertiary}" VerticalAlignment="Center"
+                                       Text="{l:Tr settings.credit3d}" Margin="0,0,6,0" />
+                            <Button Style="{StaticResource LinkButton}" Content="DualShock 4 · shaielwolf" FontSize="12" Margin="0,0,10,0"
+                                    Command="{Binding ModelCreditCommand}" CommandParameter="{x:Static svc:Loc.Ds4ModelUrl}" />
+                            <Button Style="{StaticResource LinkButton}" Content="DualSense · AHarmlessPotato" FontSize="12" Margin="0,0,10,0"
+                                    Command="{Binding ModelCreditCommand}" CommandParameter="{x:Static svc:Loc.DualSenseModelUrl}" />
+                            <Button Style="{StaticResource LinkButton}" Content="Xbox · DogexorRexUwU" FontSize="12"
+                                    Command="{Binding ModelCreditCommand}" CommandParameter="{x:Static svc:Loc.XboxModelUrl}" />
+                        </WrapPanel>
                     </StackPanel>
                 </Grid>
             </ScrollViewer>

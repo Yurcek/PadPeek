@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -56,8 +58,12 @@ public sealed class ControllerViewModel : ObservableObject
         SetLightbarCommand = new RelayCommand(p => SetLightbar(p as string));
         DisconnectCommand = new RelayCommand(_ => Controller.DisconnectBluetooth(), _ => CanDisconnect);
         Calib = new CalibrationViewModel(controller);
+        DownloadViGEmCommand = new RelayCommand(_ => OpenUrl(Loc.ViGEmBusUrl));
+        DownloadHidHideCommand = new RelayCommand(_ => OpenUrl(Loc.HidHideUrl));
+        RetryXboxCommand = new RelayCommand(_ => { StopXbox(); if (Profile.XboxMode) StartXbox(); });
         Refresh();
         FollowLanguage();
+        if (SupportsXboxMode && Profile.XboxMode) StartXbox();
     }
 
     public Controller Controller { get; }
@@ -65,6 +71,9 @@ public sealed class ControllerViewModel : ObservableObject
     public ControllerProfile Profile { get; }
 
     public ICommand SetLightbarCommand { get; }
+    public ICommand DownloadViGEmCommand { get; }
+    public ICommand DownloadHidHideCommand { get; }
+    public ICommand RetryXboxCommand { get; }
     public ICommand DisconnectCommand { get; }
     public IReadOnlyList<Swatch> LightbarSwatches => Swatches;
 
@@ -88,10 +97,51 @@ public sealed class ControllerViewModel : ObservableObject
 
     public string ModelName => Controller.ModelName;
     public string Subtitle => Profile.Nickname is null ? Loc.T("overview.renameHint") : Controller.ModelName;
-    public bool IsDarkBody => Controller.Kind == ControllerKind.DualShock4;
+    public bool IsDarkBody => Controller.Kind is ControllerKind.DualShock4 or ControllerKind.XiaomiGamepad or ControllerKind.Xbox;
+    public bool IsXiaomi => Controller.Kind == ControllerKind.XiaomiGamepad;
+    public bool IsXbox => Controller.Kind == ControllerKind.Xbox;
+
+    /// <summary>Layered 3D render of this model (Assets/Renders/&lt;name&gt;), or null to use the vector drawing.</summary>
+    public string? RenderModel => Controller.Kind switch
+    {
+        ControllerKind.DualShock4 when UI.Controls.ControllerRender.Exists("dualshock4") => "dualshock4",
+        // the Edge looks the same from the front
+        ControllerKind.DualSense or ControllerKind.DualSenseEdge when UI.Controls.ControllerRender.Exists("dualsense") => "dualsense",
+        ControllerKind.Xbox when UI.Controls.ControllerRender.Exists("xbox") => "xbox",
+        // in Xbox mode games see the Xiaomi pad as an Xbox controller: show it as one too
+        ControllerKind.XiaomiGamepad when _xboxStatus == XboxBridgeStatus.Active
+                                          && UI.Controls.ControllerRender.Exists("xbox") => "xbox",
+        _ => null,
+    };
+
+    public bool HasRender => RenderModel is not null;
+    public bool IsXboxLayout => IsXiaomi || IsXbox;
+
+    /// <summary>Name of the button that opens the popup on this pad (PS, Mi, Xbox).</summary>
+    public string HomeButtonName => DeviceIds.HomeButtonName(Controller.Kind);
+
+    /// <summary>AA cells to replace rather than a battery to charge.</summary>
+    public bool UsesDisposableBatteries => IsXiaomi || State.DisposableBatteries;
+    public bool IsSony => Controller.IsSony;
+    public bool SupportsLightbar => Controller.SupportsLightbar;
+    public bool SupportsCalibration => Controller.IsSony; // the stick analysis (read-only) works on every pad
+    public bool HasTouchpad => Controller.IsSony;
+    public bool HasAudioJack => Controller.IsSony;
+    public string L2Label => IsXboxLayout ? "LT" : "L2";
+    public string R2Label => IsXboxLayout ? "RT" : "R2";
     public bool IsBluetooth => Controller.Connection == ConnectionType.Bluetooth;
-    public string ConnectionText => IsBluetooth ? "Bluetooth" : "USB";
-    public string ConnectionGlyph => IsBluetooth ? "" : "";
+    public string ConnectionText => Controller.Connection switch
+    {
+        ConnectionType.Bluetooth => "Bluetooth",
+        ConnectionType.Wireless => Loc.T("connection.wireless"),
+        _ => "USB",
+    };
+    public string ConnectionGlyph => Controller.Connection switch
+    {
+        ConnectionType.Bluetooth => "",
+        ConnectionType.Wireless => "",
+        _ => "",
+    };
     public string MacText => Controller.Mac ?? Loc.T("common.notAvailable");
     public string FirmwareText => Controller.FirmwareVersion ?? Loc.T("common.notAvailable");
     public string HardwareText => Controller.HardwareVersion ?? Loc.T("common.notAvailable");
@@ -116,14 +166,16 @@ public sealed class ControllerViewModel : ObservableObject
 
     public string BatteryText => State.BatteryPercent is int p ? p + "%" : "—";
 
-    public string StatusText => State.BatteryStatus switch
+    public string StatusText => State.CablePlugged && State.BatteryPercent is null && !IsSony
+        ? Loc.T("status.wired") // a wired Xbox pad has no battery to report
+        : State.BatteryStatus switch
     {
         BatteryStatus.Charging => Loc.T("status.charging"),
         BatteryStatus.Full => Loc.T("status.full"),
         BatteryStatus.Discharging => State.BatteryPercent <= _settings.LowBatteryThreshold ? Loc.T("status.low") : Loc.T("status.inUse"),
         BatteryStatus.NotCharging => Loc.T("status.notCharging"),
         BatteryStatus.Error => Loc.T("status.error"),
-        _ => IsBluetooth && !State.Extended ? Loc.T("status.unavailable") : Loc.T("status.waiting"),
+        _ => IsSony && IsBluetooth && !State.Extended ? Loc.T("status.unavailable") : Loc.T("status.waiting"),
     };
 
     public string RemainingText
@@ -131,7 +183,7 @@ public sealed class ControllerViewModel : ObservableObject
         get
         {
             var est = BatteryEstimator.Estimate(Profile, State);
-            if (est is null) return IsBluetooth && !State.Extended ? Loc.T("remaining.enableExtended") : "";
+            if (est is null) return IsSony && IsBluetooth && !State.Extended ? Loc.T("remaining.enableExtended") : "";
             return State.BatteryStatus == BatteryStatus.Charging
                 ? Loc.T("remaining.fullIn", Fmt.Duration(est.Value))
                 : Loc.T("remaining.left", Fmt.Duration(est.Value));
@@ -256,13 +308,106 @@ public sealed class ControllerViewModel : ObservableObject
     /// <summary>Re-applies the saved lightbar / player LEDs (on connect).</summary>
     public void ApplySavedLights()
     {
-        if (!Profile.ApplyLightbarOnConnect) return;
+        if (!Profile.ApplyLightbarOnConnect || !SupportsLightbar) return;
         if (Profile.LightbarColor is { } hex)
         {
             var c = (Color)ColorConverter.ConvertFromString(hex);
             Controller.SetLightbar(c.R, c.G, c.B);
         }
         if (Profile.PlayerLeds >= 0 && SupportsPlayerLeds) Controller.SetPlayerLeds(Profile.PlayerLeds);
+    }
+
+    // ------------------------------------------------------------ Xbox mode
+
+    private XboxBridge? _bridge;
+    private XboxBridgeStatus _xboxStatus = XboxBridgeStatus.Off;
+    private string? _xboxError;
+    private bool _hideBusy;
+    private DateTime _lastDriverCheck;
+
+    public bool SupportsXboxMode => IsXiaomi;
+
+    public bool XboxMode
+    {
+        get => Profile.XboxMode;
+        set
+        {
+            if (Profile.XboxMode == value) return;
+            Profile.XboxMode = value;
+            if (value) StartXbox();
+            else StopXbox();
+            OnPropertyChanged();
+        }
+    }
+
+    public XboxBridgeStatus XboxStatus => _xboxStatus;
+    public bool XboxDriverMissing => _xboxStatus == XboxBridgeStatus.DriverMissing;
+    public bool XboxFailed => _xboxStatus == XboxBridgeStatus.Failed;
+
+    public string XboxStatusText => _xboxStatus switch
+    {
+        XboxBridgeStatus.Active => Loc.T("xbox.statusActive"),
+        XboxBridgeStatus.DriverMissing => Loc.T("xbox.statusNoDriver"),
+        XboxBridgeStatus.Failed => Loc.T("xbox.statusFailed", _xboxError ?? ""),
+        _ => Loc.T("xbox.statusOff"),
+    };
+
+    public bool HidHideInstalled => HidHide.IsInstalled;
+    public bool CanChangeHide => HidHideInstalled && !_hideBusy;
+
+    public bool HideFromGames
+    {
+        get => Profile.HiddenInstanceId is not null;
+        set
+        {
+            if (value == HideFromGames || _hideBusy) return;
+            _ = SetHiddenAsync(value);
+        }
+    }
+
+    private async Task SetHiddenAsync(bool hide)
+    {
+        _hideBusy = true;
+        OnPropertyChanged(nameof(CanChangeHide));
+        string? id = hide ? HidHide.InstanceIdFromPath(Controller.DevicePath) : Profile.HiddenInstanceId;
+        bool ok = id is not null && await Task.Run(() => hide ? HidHide.Hide(id) : HidHide.Unhide(id));
+        if (ok) Profile.HiddenInstanceId = hide ? id : null;
+        _hideBusy = false;
+        OnPropertyChanged(nameof(HideFromGames)); // also snaps the switch back when the UAC prompt was declined
+        OnPropertyChanged(nameof(CanChangeHide));
+    }
+
+    private void StartXbox()
+    {
+        if (!SupportsXboxMode || _bridge is not null) return;
+        _bridge = XboxBridge.Start(Controller, out _xboxStatus, out _xboxError);
+        RaiseXbox();
+    }
+
+    /// <summary>Unplugs the virtual controller (pad removed, Xbox mode off, app exiting).</summary>
+    public void StopXbox()
+    {
+        _bridge?.Dispose();
+        _bridge = null;
+        _xboxStatus = XboxBridgeStatus.Off;
+        _xboxError = null;
+        RaiseXbox();
+    }
+
+    private void RaiseXbox()
+    {
+        OnPropertyChanged(nameof(XboxStatus));
+        OnPropertyChanged(nameof(XboxStatusText));
+        OnPropertyChanged(nameof(XboxDriverMissing));
+        OnPropertyChanged(nameof(XboxFailed));
+        OnPropertyChanged(nameof(RenderModel));
+        OnPropertyChanged(nameof(HasRender));
+    }
+
+    private static void OpenUrl(string url)
+    {
+        try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
+        catch { /* no browser */ }
     }
 
     // ------------------------------------------------------------ refresh
@@ -274,6 +419,7 @@ public sealed class ControllerViewModel : ObservableObject
         nameof(RateText), nameof(ReportModeText), nameof(AudioText), nameof(TotalTimeText), nameof(SessionsText),
         nameof(LongestText), nameof(PressesText), nameof(DrainText), nameof(ChargeText), nameof(FullDrainText),
         nameof(FirmwareText), nameof(HardwareText), nameof(MacText), nameof(CanDisconnect),
+        nameof(XboxStatusText), nameof(HidHideInstalled), nameof(CanChangeHide), nameof(HideFromGames),
     };
 
     private static readonly string[] LiveProps =
@@ -286,6 +432,15 @@ public sealed class ControllerViewModel : ObservableObject
     public void Refresh()
     {
         State = Controller.State;
+
+        // Xbox mode waiting for ViGEmBus: pick it up as soon as it's installed.
+        if (_xboxStatus == XboxBridgeStatus.DriverMissing && Profile.XboxMode
+            && DateTime.Now - _lastDriverCheck > TimeSpan.FromSeconds(5))
+        {
+            _lastDriverCheck = DateTime.Now;
+            if (XboxBridge.DriverPresent()) StartXbox();
+        }
+
         foreach (var p in SlowProps) OnPropertyChanged(p);
 
         if (Profile.BatteryHistory.Count != _historyCount || DateTime.Now - _historyStamp > TimeSpan.FromMinutes(1))

@@ -19,6 +19,11 @@ public sealed class Loc : INotifyPropertyChanged
 {
     public const string ContributeUrl = "https://github.com/Yurcek/PadPeek/blob/main/TRANSLATING.md";
     public const string DonateUrl = "https://ko-fi.com/yurcek";
+    public const string ViGEmBusUrl = "https://github.com/nefarius/ViGEmBus/releases/latest";
+    public const string HidHideUrl = "https://github.com/nefarius/HidHide/releases/latest";
+    public const string Ds4ModelUrl = "https://sketchfab.com/3d-models/dualshock-4-playstation-controller-e3c2f0dc16524fc19cdde45bad1de1a9";
+    public const string DualSenseModelUrl = "https://sketchfab.com/3d-models/playstation-5-dualsense-878c1f882808477ab81c2fe86d5a3936";
+    public const string XboxModelUrl = "https://sketchfab.com/3d-models/xbox-inalambric-controller-black-29cc9624894a4f2cae7d2a675044db45";
 
     public static readonly IReadOnlyList<LanguageInfo> Languages = new[]
     {
